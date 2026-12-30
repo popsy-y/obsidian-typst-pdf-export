@@ -1,422 +1,278 @@
 /**
  * Settings Tab
- * Handles the plugin settings UI interface
+ * Declares the plugin settings, which Obsidian renders and makes searchable
  */
 
-import {
-	App,
-	PluginSettingTab,
-	Setting,
-	normalizePath
-} from 'obsidian';
+import { App, PluginSettingTab, SettingDefinitionItem, SettingDefinitionPage, normalizePath } from 'obsidian';
 import * as path from 'path';
 import type { obsidianTypstPDFExport } from '../../main';
-import { ExportFormat } from '../core/settings';
+import { DEFAULT_SETTINGS, ExportFormat } from '../core/settings';
 import { SecurityUtils } from '../core/SecurityUtils';
-import { ExportErrorHandler } from '../core/ExportErrorHandler';
 import { FolderSuggest } from '../ui/components/FolderSuggest';
-import { createFontListSetting } from '../ui/components/FontListSetting';
-import { createLigatureSettings } from '../ui/components/LigatureSettings';
+import { FontListPage } from '../ui/components/FontList';
+import { LIGATURE_OPTIONS } from '../ui/components/LigatureSettings';
 import { SUPPORTED_PAPER_SIZES } from '../utils/paperSizeMapper';
+
+const WRAPPER_TEMPLATE = 'universal-wrapper.pandoc.typ';
+const ADDITIONAL_PATHS_KEY = 'executablePaths.additionalPaths';
+const TEMPLATE_KEY = 'exportDefaults.template';
+
+const validateExecutable = (value: string): string | void => {
+	if (!SecurityUtils.validateExecutablePath(value)) {
+		return SecurityUtils.getExecutablePathValidationError(value);
+	}
+};
 
 export class ObsidianTypstPDFExportSettingTab extends PluginSettingTab {
 	plugin: obsidianTypstPDFExport;
-	
+	private templates: string[] = [];
+
 	constructor(app: App, plugin: obsidianTypstPDFExport) {
 		super(app, plugin);
 		this.plugin = plugin;
 	}
-	
-	display(): void {
-		const { containerEl } = this;
-		containerEl.empty();
 
-		// Executable paths section
-		this.createExecutablePathsSection(containerEl);
-		
-		// Export defaults section
-		this.createExportDefaultsSection(containerEl);
-		
-		// Typography defaults section
-		this.createTypographyDefaultsSection(containerEl);
-		
-		// Page setup section
-		this.createPageSetupSection(containerEl);
-		
-		// Behavior section
-		this.createBehaviorSection(containerEl);
-	}
-	
-	private createExecutablePathsSection(containerEl: HTMLElement): void {
-		new Setting(containerEl)
-			.setName('Executable paths')
-			.setHeading();
-		
-		// Add dependency check button
-		new Setting(containerEl)
-			.setName('Dependencies')
-			.setDesc('Check the status of external dependencies')
-			.addButton(button => button
-				.setButtonText('Check dependencies')
-				.setCta()
-				.onClick(async () => {
-					await this.plugin.showDependencyStatus();
-				}));
-		
-		new Setting(containerEl)
-			.setName('Pandoc path')
-			.setDesc('Path to pandoc executable (leave empty to search the system path and mise)')
-			.addText(text => text
-				.setPlaceholder('Pandoc')
-				.setValue(this.plugin.settings.pandocPath)
-				.onChange(async (value) => {
-					if (!SecurityUtils.validateExecutablePath(value)) {
-						ExportErrorHandler.showValidationError('Pandoc path', SecurityUtils.getExecutablePathValidationError(value));
-						return;
-					}
-					this.plugin.settings.pandocPath = value;
-					await this.plugin.saveSettings();
-				}));
-		
-		new Setting(containerEl)
-			.setName('Typst path')
-			.setDesc('Path to typst executable (leave empty to search the system path and mise)')
-			.addText(text => text
-				.setPlaceholder('Typst')
-				.setValue(this.plugin.settings.typstPath)
-				.onChange(async (value) => {
-					if (!SecurityUtils.validateExecutablePath(value)) {
-						ExportErrorHandler.showValidationError('Typst path', SecurityUtils.getExecutablePathValidationError(value));
-						return;
-					}
-					this.plugin.settings.typstPath = value;
-					await this.plugin.saveSettings();
-				}));
-		
-		new Setting(containerEl)
-			.setName('Imagemagick path')
-			.setDesc('Path to imagemagick executable (leave empty to use system path)')
-			.addText(text => text
-				.setPlaceholder('Magick')
-				.setValue(this.plugin.settings.executablePaths.imagemagickPath)
-				.onChange(async (value) => {
-					if (!SecurityUtils.validateExecutablePath(value)) {
-						ExportErrorHandler.showValidationError('ImageMagick path', SecurityUtils.getExecutablePathValidationError(value));
-						return;
-					}
-					this.plugin.settings.executablePaths.imagemagickPath = value;
-					await this.plugin.saveSettings();
-				}));
-		
-		new Setting(containerEl)
-			.setName('Additional system paths')
-			.setDesc('Additional paths to search for executables (comma-separated)')
-			.addText(text => text
-				.setPlaceholder('/opt/homebrew/bin, /usr/local/bin')
-				.setValue(this.plugin.settings.executablePaths.additionalPaths.join(', '))
-				.onChange(async (value) => {
-					const paths = value
-						.split(',')
-						.map(p => p.trim())
-						.filter(p => p.length > 0);
-					
-					// Validate each path
-					for (const pathItem of paths) {
-						if (!SecurityUtils.validateExecutablePath(pathItem)) {
-							ExportErrorHandler.showValidationError('system path', SecurityUtils.getExecutablePathValidationError(pathItem));
-							return;
-						}
-					}
-					
-					this.plugin.settings.executablePaths.additionalPaths = paths;
-					await this.plugin.saveSettings();
-				}));
-	}
-	
-	private createExportDefaultsSection(containerEl: HTMLElement): void {
-		new Setting(containerEl)
-			.setName('Export defaults')
-			.setHeading();
-		
-		new Setting(containerEl)
-			.setName('Default template')
-			.setDesc('Default typst template for exports')
-			.addDropdown(async (dropdown) => {
-				try {
-					const templates = await this.plugin.templateManager.getAvailableTemplates();
-					// Filter out universal-wrapper.pandoc.typ as requested
-					const filteredTemplates = templates.filter(template => 
-						template !== 'universal-wrapper.pandoc.typ'
-					);
-					
-					filteredTemplates.forEach(template => {
-						dropdown.addOption(template, template);
-					});
-					
-					dropdown
-						.setValue(path.basename(this.plugin.templateManager.getTemplatePath(this.plugin.settings.exportDefaults.template)))
-						.onChange(async (value) => {
-							this.plugin.settings.exportDefaults.template = value;
-							await this.plugin.saveSettings();
-						});
-				} catch (error) {
-					console.error('Failed to load templates:', error);
-					// Fallback to text input
-					dropdown.addOption('default.typ', 'Default.typ');
-					dropdown.setValue(this.plugin.settings.exportDefaults.template);
-				}
-			});
-		
-		new Setting(containerEl)
-			.setName('Default format')
-			.setDesc('Default PDF format')
-			.addDropdown(dropdown => dropdown
-				.addOption(ExportFormat.Standard, 'Standard (multi-page)')
-				.addOption(ExportFormat.SinglePage, 'Single-page (continuous)')
-				.setValue(this.plugin.settings.exportDefaults.format)
-				.onChange(async (value) => {
-					this.plugin.settings.exportDefaults.format = value as ExportFormat;
-					await this.plugin.saveSettings();
-				}));
-		
-		new Setting(containerEl)
-			.setName('Output folder')
-			.setDesc('Folder for exported pdfs (relative to vault root)')
-			.addText(text => {
-				text
-					.setPlaceholder('Exports')
-					.setValue(this.plugin.settings.outputFolder)
-					.onChange(async (value) => {
-						// Don't normalize absolute paths as normalizePath strips the leading slash
-					const normalizedValue = path.isAbsolute(value) ? value : normalizePath(value);
-						if (!SecurityUtils.validateOutputPath(normalizedValue)) {
-							ExportErrorHandler.showValidationError('output folder', SecurityUtils.getPathValidationError(normalizedValue));
-							return;
-						}
-						this.plugin.settings.outputFolder = normalizedValue;
-						await this.plugin.saveSettings();
-					});
+	getSettingDefinitions(): SettingDefinitionItem[] {
+		void this.loadTemplates();
+		const { margins } = DEFAULT_SETTINGS.pageSetup;
 
-				new FolderSuggest(this.app, text.inputEl);
-			});
+		return [
+			{
+				type: 'group',
+				heading: 'Export',
+				items: [
+					{
+						name: 'Template',
+						desc: 'Default Typst template.',
+						control: { type: 'dropdown', key: TEMPLATE_KEY, options: this.getTemplateOptions() }
+					},
+					{
+						name: 'Format',
+						desc: 'Default PDF format.',
+						control: {
+							type: 'dropdown',
+							key: 'exportDefaults.format',
+							options: {
+								[ExportFormat.Standard]: 'Standard (multi-page)',
+								[ExportFormat.SinglePage]: 'Single-page (continuous)'
+							}
+						}
+					},
+					{
+						name: 'Output folder',
+						desc: 'Folder for exported PDFs, relative to the vault root.',
+						render: setting => {
+							setting.addText(text => {
+								text
+									.setPlaceholder('exports')
+									.setValue(this.plugin.settings.outputFolder)
+									.onChange(async value => {
+										// normalizePath strips the leading slash of absolute paths, which must be rejected
+										const folder = path.isAbsolute(value) ? value : normalizePath(value);
+										const isValid = SecurityUtils.validateOutputPath(folder);
+										setting.setErrorMessage(isValid ? null : SecurityUtils.getPathValidationError(folder));
+										if (isValid) {
+											this.plugin.settings.outputFolder = folder;
+											await this.plugin.saveSettings();
+										}
+									});
+								new FolderSuggest(this.app, text.inputEl);
+							});
+						}
+					},
+					{
+						name: 'Open after export',
+						desc: 'Open the PDF after a successful export.',
+						control: { type: 'toggle', key: 'behavior.openAfterExport' }
+					},
+					{
+						name: 'Preserve folder structure',
+						desc: 'Maintain the vault folder structure in the output folder.',
+						control: { type: 'toggle', key: 'behavior.preserveFolderStructure' }
+					},
+					{
+						name: 'Print frontmatter',
+						desc: 'Display frontmatter as formatted text at the beginning of documents.',
+						control: { type: 'toggle', key: 'behavior.printFrontmatter' }
+					}
+				]
+			},
+			{
+				type: 'group',
+				heading: 'Font',
+				items: [
+					this.createFontPage('Text font', 'Set font for body text.', 'body'),
+					this.createFontPage('Heading font', 'Set font for headings.', 'heading'),
+					this.createFontPage('Monospace font', 'Set font for code blocks and inline code.', 'monospace'),
+					{
+						name: 'Font size',
+						desc: 'Font size of body text in points.',
+						control: { type: 'slider', key: 'typography.fontSizes.body', min: 8, max: 16, step: 0.5 }
+					}
+				]
+			},
+			{
+				type: 'group',
+				heading: 'Ligatures',
+				items: LIGATURE_OPTIONS.map(({ key, name, desc }) => ({
+					name,
+					desc,
+					control: { type: 'toggle' as const, key: `typography.ligatures.${key}` }
+				}))
+			},
+			{
+				type: 'group',
+				heading: 'Page',
+				items: [
+					{
+						name: 'Page size',
+						desc: 'Paper size of the PDF.',
+						control: {
+							type: 'dropdown',
+							key: 'pageSetup.size',
+							options: Object.fromEntries(SUPPORTED_PAPER_SIZES.map(size => [size.key, size.displayName]))
+						}
+					},
+					{
+						name: 'Orientation',
+						control: {
+							type: 'dropdown',
+							key: 'pageSetup.orientation',
+							options: { portrait: 'Portrait', landscape: 'Landscape' }
+						}
+					},
+					...(['top', 'bottom', 'left', 'right'] as const).map(side => ({
+						name: `${side.charAt(0).toUpperCase()}${side.slice(1)} margin`,
+						desc: 'In centimeters.',
+						control: {
+							type: 'number' as const,
+							key: `pageSetup.margins.${side}`,
+							min: 0,
+							step: 'any' as const,
+							defaultValue: margins[side]
+						}
+					}))
+				]
+			},
+			{
+				type: 'group',
+				heading: 'Attachments',
+				items: [
+					{
+						name: 'Embed PDF files',
+						desc: 'Attach embedded PDF files to the exported PDF, in addition to preview images.',
+						control: { type: 'toggle', key: 'behavior.embedPdfFiles' }
+					},
+					{
+						name: 'Embed all file types',
+						desc: 'Attach all referenced files, such as office documents and archives, to the exported PDF.',
+						control: { type: 'toggle', key: 'behavior.embedAllFiles' }
+					}
+				]
+			},
+			{
+				type: 'group',
+				heading: 'Advanced',
+				items: [
+					{
+						name: 'Dependencies',
+						desc: 'Check whether Pandoc, Typst and ImageMagick are available.',
+						render: setting => {
+							setting.addButton(button => button
+								.setButtonText('Check')
+								.onClick(() => this.plugin.showDependencyStatus()));
+						}
+					},
+					{
+						name: 'Pandoc path',
+						desc: 'Leave empty to search the system path and mise.',
+						control: { type: 'text', key: 'pandocPath', placeholder: 'pandoc', validate: validateExecutable }
+					},
+					{
+						name: 'Typst path',
+						desc: 'Leave empty to search the system path and mise.',
+						control: { type: 'text', key: 'typstPath', placeholder: 'typst', validate: validateExecutable }
+					},
+					{
+						name: 'ImageMagick path',
+						desc: 'Leave empty to search the system path and mise.',
+						control: { type: 'text', key: 'executablePaths.imagemagickPath', placeholder: 'magick', validate: validateExecutable }
+					},
+					{
+						name: 'Additional search paths',
+						desc: 'Folders to search for executables first, separated by commas.',
+						control: { type: 'text', key: ADDITIONAL_PATHS_KEY, validate: validateExecutable }
+					},
+					{
+						name: 'Debug mode',
+						desc: 'Enable verbose logging for troubleshooting.',
+						control: { type: 'toggle', key: 'behavior.debugMode' }
+					}
+				]
+			}
+		];
 	}
-	
-	private createFontList(containerEl: HTMLElement, name: string, desc: string, key: 'body' | 'heading' | 'monospace'): void {
+
+	/** Control keys are paths into the settings, such as `pageSetup.margins.top` */
+	getControlValue(key: string): unknown {
+		const value = key.split('.').reduce<unknown>(
+			(section, part) => (section as Record<string, unknown> | undefined)?.[part],
+			this.plugin.settings
+		);
+		if (key === ADDITIONAL_PATHS_KEY) {
+			return (value as string[]).join(', ');
+		}
+		if (key === TEMPLATE_KEY) {
+			// Older versions saved the name without extension
+			return path.basename(this.plugin.templateManager.getTemplatePath(value as string));
+		}
+		return value;
+	}
+
+	async setControlValue(key: string, value: unknown): Promise<void> {
+		const parts = key.split('.');
+		const name = parts.pop()!;
+		const section = parts.reduce<Record<string, unknown>>(
+			(current, part) => current[part] as Record<string, unknown>,
+			this.plugin.settings as unknown as Record<string, unknown>
+		);
+		section[name] = key === ADDITIONAL_PATHS_KEY
+			? String(value).split(',').map(dir => dir.trim()).filter(Boolean)
+			: value;
+		await this.plugin.saveSettings();
+	}
+
+	private createFontPage(name: string, desc: string, key: 'body' | 'heading' | 'monospace'): SettingDefinitionPage {
 		const { fonts } = this.plugin.settings.typography;
-		createFontListSetting(this.app, containerEl, {
+		return {
+			type: 'page',
 			name,
 			desc,
-			value: fonts[key],
-			getAvailableFonts: () => this.getAvailableFonts(),
-			onChange: async (value) => {
-				fonts[key] = value;
-				await this.plugin.saveSettings();
-			}
-		});
-	}
-
-	private createTypographyDefaultsSection(containerEl: HTMLElement): void {
-	new Setting(containerEl)
-		.setName('Typography defaults')
-		.setHeading();
-	
-	const order = 'The first font is preferred, the next ones supply missing characters.';
-	this.createFontList(containerEl, 'Body fonts', `Default fonts for body text. ${order}`, 'body');
-	this.createFontList(containerEl, 'Heading fonts', `Default fonts for headings. ${order}`, 'heading');
-	this.createFontList(containerEl, 'Monospace fonts', `Default fonts for code and monospace text. ${order}`, 'monospace');
-
-	new Setting(containerEl)
-		.setName('Body font size')
-		.setDesc('Default font size for body text (in points)')
-		.addSlider(slider => slider
-			.setLimits(8, 16, 0.5)
-			.setValue(this.plugin.settings.typography.fontSizes.body)
-			.setDynamicTooltip()
-			.onChange(async (value) => {
-				this.plugin.settings.typography.fontSizes.body = value;
-				await this.plugin.saveSettings();
-			}));
-
-	createLigatureSettings(containerEl, this.plugin.settings.typography.ligatures, async (key, value) => {
-		this.plugin.settings.typography.ligatures[key] = value;
-		await this.plugin.saveSettings();
-	});
-}
-	
-	/**
-	 * Helper method to create a margin input setting
-	 */
-	private createMarginInput(
-		containerEl: HTMLElement,
-		name: string,
-		placeholder: string,
-		getCurrentValue: () => number,
-		setNewValue: (value: number) => void,
-		defaultValue: number
-	): void {
-		new Setting(containerEl)
-			.setName(name)
-			.setDesc(`${name.toLowerCase()} in centimeters`)
-			.addText(text => text
-				.setPlaceholder(placeholder)
-				.setValue(this.formatSingleMarginForDisplay(getCurrentValue()))
-				.onChange(async (value) => {
-					setNewValue(this.parseMarginValue(value, defaultValue));
+			displayValue: () => fonts[key] || 'Template default',
+			page: () => new FontListPage({
+				title: name,
+				value: fonts[key],
+				getAvailableFonts: () => this.plugin.getCachedFonts(),
+				onChange: async value => {
+					fonts[key] = value;
 					await this.plugin.saveSettings();
-				}));
+				}
+			}, () => this.update())
+		};
 	}
 
-	private createPageSetupSection(containerEl: HTMLElement): void {
-	new Setting(containerEl)
-		.setName('Page setup')
-		.setHeading();
-	
-	new Setting(containerEl)
-		.setName('Page size')
-		.setDesc('Paper size for PDF output')
-		.addDropdown(dropdown => {
-			// Add all supported paper sizes
-			SUPPORTED_PAPER_SIZES.forEach(paperSize => {
-				dropdown.addOption(paperSize.key, paperSize.displayName);
-			});
-			
-			return dropdown
-				.setValue(this.plugin.settings.pageSetup.size)
-				.onChange(async (value) => {
-					this.plugin.settings.pageSetup.size = value;
-					await this.plugin.saveSettings();
-				});
-		});
-	
-	new Setting(containerEl)
-		.setName('Page orientation')
-		.setDesc('Page orientation')
-		.addDropdown(dropdown => dropdown
-			.addOption('portrait', 'Portrait')
-			.addOption('landscape', 'Landscape')
-			.setValue(this.plugin.settings.pageSetup.orientation)
-			.onChange(async (value) => {
-				this.plugin.settings.pageSetup.orientation = value as 'portrait' | 'landscape';
-				await this.plugin.saveSettings();
-			}));
-	
-	// Test with helper method for top margin only
-	this.createMarginInput(
-		containerEl,
-		'Top margin',
-		'2.5',
-		() => this.plugin.settings.pageSetup.margins.top,
-		(value) => { this.plugin.settings.pageSetup.margins.top = value; },
-		2.5
-	);
-
-	this.createMarginInput(
-		containerEl,
-		'Bottom margin',
-		'2.0',
-		() => this.plugin.settings.pageSetup.margins.bottom,
-		(value) => { this.plugin.settings.pageSetup.margins.bottom = value; },
-		2.0
-	);
-
-	this.createMarginInput(
-		containerEl,
-		'Left margin',
-		'2.5',
-		() => this.plugin.settings.pageSetup.margins.left,
-		(value) => { this.plugin.settings.pageSetup.margins.left = value; },
-		2.5
-	);
-
-	this.createMarginInput(
-		containerEl,
-		'Right margin',
-		'1.5',
-		() => this.plugin.settings.pageSetup.margins.right,
-		(value) => { this.plugin.settings.pageSetup.margins.right = value; },
-		1.5
-	);
-}
-	
-	private createBehaviorSection(containerEl: HTMLElement): void {
-	new Setting(containerEl)
-		.setName('Behavior')
-		.setHeading();
-	
-	new Setting(containerEl)
-		.setName('Open after export')
-		.setDesc('Automatically open PDF after successful export')
-		.addToggle(toggle => toggle
-			.setValue(this.plugin.settings.behavior.openAfterExport)
-			.onChange(async (value) => {
-				this.plugin.settings.behavior.openAfterExport = value;
-				await this.plugin.saveSettings();
-			}));
-	
-	new Setting(containerEl)
-		.setName('Preserve folder structure')
-		.setDesc('Maintain vault folder structure in output directory')
-		.addToggle(toggle => toggle
-			.setValue(this.plugin.settings.behavior.preserveFolderStructure)
-			.onChange(async (value) => {
-				this.plugin.settings.behavior.preserveFolderStructure = value;
-				await this.plugin.saveSettings();
-			}));
-	
-	new Setting(containerEl)
-		.setName('Embed PDF files')
-		.setDesc('Include PDF files as attachments in the exported PDF (in addition to preview images)')
-		.addToggle(toggle => toggle
-			.setValue(this.plugin.settings.behavior.embedPdfFiles)
-			.onChange(async (value) => {
-				this.plugin.settings.behavior.embedPdfFiles = value;
-				await this.plugin.saveSettings();
-			}));
-	
-	new Setting(containerEl)
-		.setName('Embed all file types')
-		.setDesc('Include all referenced file types (office documents, archives, etc.) as PDF attachments')
-		.addToggle(toggle => toggle
-			.setValue(this.plugin.settings.behavior.embedAllFiles)
-			.onChange(async (value) => {
-				this.plugin.settings.behavior.embedAllFiles = value;
-				await this.plugin.saveSettings();
-			}));
-	
-	new Setting(containerEl)
-		.setName('Print frontmatter')
-		.setDesc('Display frontmatter as formatted text at the beginning of documents')
-		.addToggle(toggle => toggle
-			.setValue(this.plugin.settings.behavior.printFrontmatter)
-			.onChange(async (value) => {
-				this.plugin.settings.behavior.printFrontmatter = value;
-				await this.plugin.saveSettings();
-			}));
-	
-	new Setting(containerEl)
-		.setName('Debug mode')
-		.setDesc('Enable verbose logging for troubleshooting')
-		.addToggle(toggle => toggle
-			.setValue(this.plugin.settings.behavior.debugMode)
-			.onChange(async (value) => {
-				this.plugin.settings.behavior.debugMode = value;
-				await this.plugin.saveSettings();
-			}));
-}
-	
-	// Helper methods for fonts
-	private async getAvailableFonts(): Promise<string[]> {
-		return await this.plugin.fontManager.getCachedFonts();
+	private getTemplateOptions(): Record<string, string> {
+		const current = this.getControlValue(TEMPLATE_KEY) as string;
+		const names = this.templates.includes(current) ? this.templates : [current, ...this.templates];
+		return Object.fromEntries(names.map(name => [name, name.replace(/\.typ$/, '')]));
 	}
-	
-	// Helper methods for margin conversion
-	private formatSingleMarginForDisplay(marginCm: number): string {
-		// No conversion needed - directly return centimeters
-		return marginCm.toFixed(2);
-	}
-	
-	private parseMarginValue(value: string, defaultCm: number): number {
-		const cm = parseFloat(value.trim());
-		return isNaN(cm) ? defaultCm : cm; // No conversion needed - directly use centimeters
+
+	/** Definitions are synchronous, so render again once the templates are known */
+	private async loadTemplates(): Promise<void> {
+		const templates = (await this.plugin.templateManager.getAvailableTemplates()).filter(name => name !== WRAPPER_TEMPLATE);
+		if (templates.join() !== this.templates.join()) {
+			this.templates = templates;
+			this.update();
+		}
 	}
 }

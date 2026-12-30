@@ -53,11 +53,11 @@ export class ModalRenderer {
 	 * Set up the initial modal layout structure
 	 */
 	private setupInitialLayout(): void {
-		// Create main form container
-		this.formContainer = this.contentContainer.createDiv('export-config-form');
-		
 		// Create header
 		this.createHeader();
+		
+		// Create main form container
+		this.formContainer = this.contentContainer.createDiv('export-config-form');
 		
 		// Render sections
 		this.renderSections();
@@ -202,10 +202,7 @@ export class ModalRenderer {
 	 * Re-render sections when state changes
 	 */
 	refreshSections(): void {
-		// Rebuilding the form would otherwise jump back to the top on every change
-		const { scrollTop } = this.formContainer;
 		this.renderSections();
-		this.formContainer.scrollTop = scrollTop;
 	}
 	
 	/**

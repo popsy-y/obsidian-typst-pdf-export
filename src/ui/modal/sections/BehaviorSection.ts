@@ -3,17 +3,14 @@
  * Handles export behavior options like opening after export and preserving folder structure
  */
 
-import { Setting } from 'obsidian';
+import { Setting, SettingGroup } from 'obsidian';
 import { ModalSection, ModalState, ValidationResult } from '../modalTypes';
 
 export class BehaviorSection implements ModalSection {
 	private container: HTMLElement | null = null;
 	
 	render(containerEl: HTMLElement, state: ModalState): void {
-		this.container = containerEl.createDiv('export-section');
-		new Setting(this.container)
-			.setName('Export behavior')
-			.setHeading();
+		this.container = new SettingGroup(containerEl).setHeading('Behavior').listEl;
 		
 		this.createBehaviorToggles(state);
 	}

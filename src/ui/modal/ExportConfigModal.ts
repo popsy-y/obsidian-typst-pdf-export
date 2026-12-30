@@ -54,8 +54,6 @@ export class ExportConfigModal extends Modal {
 		// Initialize validator
 		this.validator = new ModalValidator();
 		
-		// Listen for state changes
-		this.state.onChange(() => this.handleStateChange());
 	}
 	
 	private registerSections(): void {
@@ -104,11 +102,6 @@ export class ExportConfigModal extends Modal {
 			console.error('Failed to load templates:', error);
 			ExportErrorHandler.showTemplateError(error);
 		}
-	}
-	
-	private handleStateChange(): void {
-		// Refresh sections when state changes
-		this.renderer.refreshSections();
 	}
 	
 	private handleReset(): void {

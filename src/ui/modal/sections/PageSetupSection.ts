@@ -3,7 +3,7 @@
  * Handles page size, orientation with Typst flipped property, and text margin fields
  */
 
-import { Setting } from 'obsidian';
+import { Setting, SettingGroup } from 'obsidian';
 import { ModalSection, ModalState, ValidationResult } from '../modalTypes';
 import { SUPPORTED_PAPER_SIZES } from '../../../utils/paperSizeMapper';
 import { ExportFormat } from '../../../core/settings';
@@ -13,10 +13,7 @@ export class PageSetupSection implements ModalSection {
 	private marginInputs: Map<string, HTMLInputElement> = new Map();
 	
 	render(containerEl: HTMLElement, state: ModalState): void {
-		this.container = containerEl.createDiv('export-section');
-		new Setting(this.container)
-			.setName('Page setup')
-			.setHeading();
+		this.container = new SettingGroup(containerEl).setHeading('Page').listEl;
 		
 		this.createPageSizeSettings(state);
 		this.createOrientationSettings(state);
@@ -71,13 +68,7 @@ export class PageSetupSection implements ModalSection {
 	private createMarginSettings(state: ModalState): void {
 		if (!this.container) return;
 		
-		const marginsContainer = this.container.createDiv('margins-container');
-		marginsContainer.createEl('h4', { text: 'Text margins' });
-		marginsContainer.createEl('p', { 
-			text: 'Enter margins in centimeters (e.g., "2.5", "1.8", "3.0")',
-			cls: 'setting-item-description'
-		});
-		
+		const { container } = this;
 		const marginDefaults = {
 			top: '2.5',
 			bottom: '2.0', 
@@ -87,9 +78,9 @@ export class PageSetupSection implements ModalSection {
 		
 		// Create margin text inputs
 		['top', 'bottom', 'left', 'right'].forEach(side => {
-			new Setting(marginsContainer)
+			new Setting(container)
 				.setName(`${side.charAt(0).toUpperCase() + side.slice(1)} margin`)
-				.setDesc(`${side} text margin in centimeters`)
+				.setDesc('In centimeters.')
 				.addText(text => {
 					const input = text
 						.setPlaceholder(marginDefaults[side as keyof typeof marginDefaults])

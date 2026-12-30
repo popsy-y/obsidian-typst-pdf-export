@@ -187,7 +187,7 @@ Executables are searched in this order: the path in the settings, the additional
 
 ### System Requirements
 
-- **Obsidian**: Version 1.9.12 or higher
+- **Obsidian**: Version 1.13.1 or higher
 - **Platform**: Desktop only (Windows, macOS, Linux) - I develop this on macOS, but it should in theory work on Windows and Linux. I just have no way to test it.
 - **Node.js**: Version 18.20+ (for development)
 

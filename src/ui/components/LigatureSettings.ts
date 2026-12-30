@@ -5,26 +5,26 @@
 import { Setting } from 'obsidian';
 import type { LigatureSettings } from '../../core/settings';
 
-const LIGATURE_OPTIONS: { key: keyof LigatureSettings; name: string; desc: string }[] = [
+export const LIGATURE_OPTIONS: { key: keyof LigatureSettings; name: string; desc: string }[] = [
 	{
 		key: 'standard',
 		name: 'Standard ligatures',
-		desc: 'Join letters such as "fi" in text and headings'
+		desc: 'Join letters such as "fi" in text and headings.'
 	},
 	{
 		key: 'discretionary',
 		name: 'Discretionary ligatures',
-		desc: 'Decorative ligatures, if the font has any. Some Japanese fonts combine words such as 株式会社 into one glyph'
+		desc: 'Decorative ligatures, if the font has any. Some Japanese fonts combine words such as 株式会社 into one glyph.'
 	},
 	{
 		key: 'historical',
 		name: 'Historical ligatures',
-		desc: 'Old-style ligatures, if the font has any'
+		desc: 'Old-style ligatures, if the font has any.'
 	},
 	{
 		key: 'code',
 		name: 'Code ligatures',
-		desc: 'Let programming fonts draw sequences such as "=>" and "!=" as one symbol'
+		desc: 'Let programming fonts draw sequences such as "=>" and "!=" as one symbol.'
 	}
 ];
 

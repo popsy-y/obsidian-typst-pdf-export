@@ -3,7 +3,7 @@
  * Handles template selection, format options, and output settings
  */
 
-import { Setting, App, normalizePath, DropdownComponent } from 'obsidian';
+import { Setting, SettingGroup, App, normalizePath, DropdownComponent } from 'obsidian';
 import * as path from 'path';
 import { ModalSection, ModalState, ValidationResult } from '../modalTypes';
 import { ExportFormat } from '../../../core/settings';
@@ -18,10 +18,7 @@ export class GeneralSection implements ModalSection {
 	
 	render(containerEl: HTMLElement, state: ModalState, app?: App): void {
 		if (app) this.app = app;
-		this.container = containerEl.createDiv('export-section');
-		new Setting(this.container)
-			.setName('General settings')
-			.setHeading();
+		this.container = new SettingGroup(containerEl).setHeading('General').listEl;
 		
 		this.createTemplateSelection(state);
 		this.createFormatSelection(state);

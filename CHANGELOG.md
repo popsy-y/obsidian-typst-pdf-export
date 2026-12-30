@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - "Additional system paths" now also apply to exports and font discovery, not just to the dependency check, and take precedence over the system path
+- The settings use Obsidian's native groups and sub-pages and can be found with the settings search. Obsidian 1.13.1 or newer is required
 - The internal wrapper template is updated together with the plugin
 
 ### Fixed
@@ -22,7 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Export with the initial default template failed because its name lacked the `.typ` extension
 - The report template ignored the heading font
 - "Reset to defaults" in the export dialog restored values unrelated to the plugin settings and an invalid font size
-- The export dialog scrolled to the top after every change
+- The export dialog lost focus and scrolled to the top after every change, and showed its title below the form
 
 ## [1.4.1] - 2025-01-09
 

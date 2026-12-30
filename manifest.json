@@ -2,7 +2,7 @@
 	"id": "typst-pdf-export",
 	"name": "Typst PDF Export",
 	"version": "1.4.1",
-	"minAppVersion": "1.9.12",
+	"minAppVersion": "1.13.1",
 	"description": "Exports a note or collection of notes to a pretty Typst PDF.",
 	"author": "Alexander Kucera",
 	"authorUrl": "https://alexanderkucera.com",

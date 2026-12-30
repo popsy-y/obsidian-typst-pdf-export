@@ -3,9 +3,9 @@
  * Handles font selection and size configuration
  */
 
-import { Setting, App } from 'obsidian';
+import { Setting, SettingGroup, App } from 'obsidian';
 import type { LigatureSettings } from '../../../core/settings';
-import { createFontListSetting } from '../../components/FontListSetting';
+import { addFontListRow } from '../../components/FontList';
 import { createLigatureSettings } from '../../components/LigatureSettings';
 import { ModalSection, ModalState, ValidationResult } from '../modalTypes';
 
@@ -15,23 +15,20 @@ export class TypographySection implements ModalSection {
 	
 	render(containerEl: HTMLElement, state: ModalState, app?: App): void {
 		if (app) this.app = app;
-		this.container = containerEl.createDiv('export-section');
-		new Setting(this.container)
-			.setName('Typography')
-			.setHeading();
+		this.container = new SettingGroup(containerEl).setHeading('Font').listEl;
 
-		this.createFontList(state, 'Body fonts', 'Fonts for document text, in fallback order', 'bodyFont');
-		this.createFontList(state, 'Heading fonts', 'Fonts for headings and titles, in fallback order', 'headingFont');
-		this.createFontList(state, 'Monospace fonts', 'Fonts for code blocks and inline code, in fallback order', 'monospaceFont');
+		this.createFontList(state, 'Text font', 'Set font for body text.', 'bodyFont');
+		this.createFontList(state, 'Heading font', 'Set font for headings.', 'headingFont');
+		this.createFontList(state, 'Monospace font', 'Set font for code blocks and inline code.', 'monospaceFont');
 		this.createFontSizeSettings(state);
-		this.createLigatures(state);
+		this.createLigatures(containerEl, state);
 	}
 
 	private createFontList(state: ModalState, name: string, desc: string, key: 'bodyFont' | 'headingFont' | 'monospaceFont'): void {
 		if (!this.container || !this.app) return;
 
-		createFontListSetting(this.app, this.container, {
-			name,
+		addFontListRow(this.app, this.container, {
+			title: name,
 			desc,
 			value: String(state.templateVariables[key] ?? ''),
 			getAvailableFonts: () => this.getAvailableFonts(state),
@@ -39,9 +36,7 @@ export class TypographySection implements ModalSection {
 		});
 	}
 
-	private createLigatures(state: ModalState): void {
-		if (!this.container) return;
-
+	private createLigatures(containerEl: HTMLElement, state: ModalState): void {
 		const variables: Record<keyof LigatureSettings, string> = {
 			standard: 'ligatures',
 			discretionary: 'discretionaryLigatures',
@@ -51,7 +46,7 @@ export class TypographySection implements ModalSection {
 		const isOn = (key: keyof LigatureSettings) => Boolean(state.templateVariables[variables[key]]);
 
 		createLigatureSettings(
-			this.container,
+			new SettingGroup(containerEl).setHeading('Ligatures').listEl,
 			{ standard: isOn('standard'), discretionary: isOn('discretionary'), historical: isOn('historical'), code: isOn('code') },
 			(key, value) => state.updateTemplateVariables({ [variables[key]]: value })
 		);
@@ -62,12 +57,11 @@ export class TypographySection implements ModalSection {
 		
 		// Body font size
 		new Setting(this.container)
-			.setName('Body font size')
-			.setDesc('Base font size for document text (in points)')
+			.setName('Font size')
+			.setDesc('Font size of body text in points.')
 			.addSlider(slider => slider
 				.setLimits(8, 16, 0.5)
 				.setValue(Number(state.templateVariables.bodyFontSize || 11))
-				.setDynamicTooltip()
 				.onChange(value => {
 					state.updateTemplateVariables({ bodyFontSize: value });
 				}));

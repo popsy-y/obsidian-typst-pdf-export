@@ -81,7 +81,6 @@ export class LayoutSection implements ModalSection {
 					slider
 						.setLimits(36, 144, 6) // 0.5" to 2" in 6pt increments
 						.setValue(marginDefaults[side as keyof typeof marginDefaults])
-						.setDynamicTooltip()
 						.onChange(value => {
 							this.marginInputs.set(side, value);
 							this.updateMargins(state);

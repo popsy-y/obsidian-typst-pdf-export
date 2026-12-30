@@ -16,13 +16,18 @@ export class GeneralSection implements ModalSection {
 	private outputFolderInput: HTMLInputElement | null = null;
 	private app: App;
 	
+	/** @param asksForDestination Whether a system dialog replaces the output folder */
+	constructor(private asksForDestination: boolean) {}
+
 	render(containerEl: HTMLElement, state: ModalState, app?: App): void {
 		if (app) this.app = app;
 		this.container = new SettingGroup(containerEl).setHeading('General').listEl;
 		
 		this.createTemplateSelection(state);
 		this.createFormatSelection(state);
-		this.createOutputSettings(state);
+		if (!this.asksForDestination) {
+			this.createOutputSettings(state);
+		}
 	}
 	
 	private createTemplateSelection(state: ModalState): void {

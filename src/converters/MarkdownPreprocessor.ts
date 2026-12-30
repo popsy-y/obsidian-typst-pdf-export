@@ -36,6 +36,7 @@ import { FrontmatterProcessor, FrontmatterProcessorConfig } from './preprocessor
 import { WikilinkProcessor, WikilinkConfig, WikilinkProcessorConfig } from './preprocessors/WikilinkProcessor';
 import { EmbedProcessor, EmbedProcessorConfig } from './preprocessors/EmbedProcessor';
 import { CalloutProcessor } from './preprocessors/CalloutProcessor';
+import { ObsidianSyntaxProcessor } from './preprocessors/ObsidianSyntaxProcessor';
 import { MetadataExtractor } from './preprocessors/MetadataExtractor';
 import { HorizontalRuleProcessor } from './preprocessors/HorizontalRuleProcessor';
 import * as path from 'path';
@@ -231,6 +232,7 @@ export class MarkdownPreprocessor {
 	private wikilinkProcessor: WikilinkProcessor;
 	private embedProcessor: EmbedProcessor;
 	private calloutProcessor: CalloutProcessor;
+	private obsidianSyntaxProcessor = new ObsidianSyntaxProcessor();
 	
 	constructor(config: MarkdownPreprocessorConfig) {
 		this.vaultPath = config.vaultPath;
@@ -279,7 +281,8 @@ export class MarkdownPreprocessor {
 	 * 6. Remote images → Detect and queue ![](https://...) for download
 	 * 7. Wikilinks → Convert [[...]] after embeds processed
 	 * 8. Callouts → Convert >[!type] blocks to Typst environments
-	 * 9. Title extraction → From H1 or frontmatter
+	 * 9. Remaining Obsidian syntax → Highlights, tables, emphasis next to CJK text
+	 * 10. Title extraction → From H1 or frontmatter
 	 *
 	 * @param content - Raw Obsidian markdown content to process
 	 * @returns Preprocessing result with converted content, metadata, and diagnostics
@@ -366,6 +369,9 @@ export class MarkdownPreprocessor {
 			
 			// Step 7: Convert callouts
 			result.content = this.calloutProcessor.processCallouts(result.content, result);
+
+			// Step 8: Convert the remaining syntax that Pandoc does not understand
+			result.content = this.obsidianSyntaxProcessor.process(result.content);
 			
 			// Extract title from content if not available from frontmatter
 			if (!result.metadata.title) {

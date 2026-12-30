@@ -226,6 +226,8 @@ export interface obsidianTypstPDFExportSettings {
 	
 	/** Behavior flags */
 	behavior: {
+		/** Ask where to save the PDF on every export, instead of using the output folder */
+		askForDestination: boolean;
 		/** Open PDF after export */
 		openAfterExport: boolean;
 		/** Preserve folder structure in output */
@@ -350,6 +352,7 @@ export const DEFAULT_SETTINGS: obsidianTypstPDFExportSettings = {
 	},
 	
 	behavior: {
+		askForDestination: true,
 		openAfterExport: true,
 		preserveFolderStructure: true,
 		exportConcurrency: 3,

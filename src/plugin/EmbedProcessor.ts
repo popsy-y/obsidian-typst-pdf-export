@@ -8,6 +8,7 @@ import * as util from 'util';
 import { TFile } from 'obsidian';
 import type { obsidianTypstPDFExport } from '../../main';
 import type { PreprocessingResult } from '../converters/MarkdownPreprocessor';
+import { formatImage, formatLinkTarget } from '../converters/preprocessors/ObsidianSyntaxProcessor';
 import { ExportErrorHandler } from '../core/ExportErrorHandler';
 import { PathUtils } from '../core/PathUtils';
 import * as path from 'path';
@@ -403,19 +404,14 @@ export class EmbedProcessor {
 						const width = sizeMatch[1];
 						const height = sizeMatch[2];
 						
-						// Create image with size attributes (optimized for Pandoc → Typst conversion)
-						if (height) {
-							imageOutput = `<img src="${relativeImagePath}" width="${width}" height="${height}" alt="${imageEmbed.baseName}" />`;
-						} else {
-							imageOutput = `<img src="${relativeImagePath}" width="${width}" alt="${imageEmbed.baseName}" />`;
-						}
+						imageOutput = formatImage(relativeImagePath, imageEmbed.baseName, width, height);
 					} else {
 						// Treat as alt text
-						imageOutput = `![${imageEmbed.sizeOrAlt}](${relativeImagePath})`;
+						imageOutput = formatImage(relativeImagePath, imageEmbed.sizeOrAlt);
 					}
 				} else {
 					// Standard image reference
-					imageOutput = `![${imageEmbed.baseName}](${relativeImagePath})`;
+					imageOutput = formatImage(relativeImagePath, imageEmbed.baseName);
 				}
 				
 				updatedContent = updatedContent.replace(imageEmbed.marker, imageOutput);
@@ -472,7 +468,7 @@ export class EmbedProcessor {
 					// Just show as a link if embedding is disabled
 					const relativeFilePath = path.relative(vaultBasePath, fullFilePath);
 					const fileIcon = this.getFileTypeIcon(fileEmbed.fileType);
-					const linkOutput = `[${fileIcon} ${fileEmbed.fileName}](${relativeFilePath})`;
+					const linkOutput = `[${fileIcon} ${fileEmbed.fileName}](${formatLinkTarget(relativeFilePath)})`;
 					updatedContent = updatedContent.replace(fileEmbed.marker, linkOutput);
 				}
 				
@@ -481,7 +477,7 @@ export class EmbedProcessor {
 				// Still try to show as a link even if there's a processing error
 				const relativeFilePath = path.relative(vaultBasePath, fileEmbed.originalPath);
 				const fileIcon = this.getFileTypeIcon(fileEmbed.fileType);
-				const fallbackOutput = `[${fileIcon} ${fileEmbed.fileName} (error occurred)](${relativeFilePath})`;
+				const fallbackOutput = `[${fileIcon} ${fileEmbed.fileName} (error occurred)](${formatLinkTarget(relativeFilePath)})`;
 				updatedContent = updatedContent.replace(fileEmbed.marker, fallbackOutput);
 			}
 		}
@@ -587,14 +583,14 @@ export class EmbedProcessor {
 		
 		// Always include image preview if available
 		if (relativeImagePath) {
-			content.push(`![${baseName} - Page 1](${relativeImagePath})`);
+			content.push(formatImage(relativeImagePath, `${baseName} - Page 1`));
 			content.push('');
 		}
 		
 		// Only include PDF embedding and attachment note if embedPdfFiles is true
 		if (embedPdfFiles) {
 			content.push('```{=typst}');
-			content.push(`#pdf.embed("${relativePdfPath}", description: "${description}", mime-type: "application/pdf")`);
+			content.push(this.formatAttachment(relativePdfPath, description, 'application/pdf'));
 			content.push('```');
 			content.push('');
 			content.push(`*PDF attached: ${description} - check your PDF reader's attachment panel*`);
@@ -620,12 +616,21 @@ export class EmbedProcessor {
 		
 		// Add file embed using Typst's pdf.embed
 		content.push('```{=typst}');
-		content.push(`#pdf.embed("${relativeFilePath}", description: "${description}", mime-type: "${mimeType}")`);
+		content.push(this.formatAttachment(relativeFilePath, description, mimeType));
 		content.push('```');
 		content.push('');
 		content.push(`*File attached: ${fileIcon} ${description} - check your PDF reader's attachment panel*`);
 		
 		return content.filter(line => line !== null).join('\n');
+	}
+
+	/**
+	 * Format the Typst code that attaches a file to the PDF.
+	 * Typst 0.14 renamed pdf.embed to pdf.attach, and 0.15 removed the old name.
+	 */
+	private formatAttachment(relativePath: string, description: string, mimeType: string): string {
+		const target = JSON.stringify(relativePath.replace(/\\/g, '/'));
+		return `#(if "attach" in dictionary(pdf) { pdf.attach } else { pdf.embed })(${target}, description: ${JSON.stringify(description)}, mime-type: "${mimeType}")`;
 	}
 
 	/**

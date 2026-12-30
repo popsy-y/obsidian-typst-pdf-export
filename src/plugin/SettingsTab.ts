@@ -59,6 +59,11 @@ export class ObsidianTypstPDFExportSettingTab extends PluginSettingTab {
 						}
 					},
 					{
+						name: 'Ask where to save',
+						desc: 'Choose the location on every export. Turn off to always use the output folder.',
+						control: { type: 'toggle', key: 'behavior.askForDestination' }
+					},
+					{
 						name: 'Output folder',
 						desc: 'Folder for exported PDFs, relative to the vault root.',
 						render: setting => {

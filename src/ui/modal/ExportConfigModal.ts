@@ -20,7 +20,7 @@ export class ExportConfigModal extends Modal {
 	plugin: obsidianTypstPDFExport;
 	private state: ModalState;
 	private sections: Map<string, ModalSection> = new Map();
-	private onSubmit: (config: ExportConfig) => void | Promise<void>;
+	private onSubmit: (config: ExportConfig) => Promise<boolean>;
 	private onCancel?: () => void;
 	private renderer: ModalRenderer;
 	private validator: ModalValidator;
@@ -29,7 +29,7 @@ export class ExportConfigModal extends Modal {
 		app: App,
 		plugin: obsidianTypstPDFExport,
 		settings: Partial<ExportConfigModalSettings>,
-		onSubmit: (config: ExportConfig) => void | Promise<void>,
+		onSubmit: (config: ExportConfig) => Promise<boolean>,
 		onCancel?: () => void
 	) {
 		super(app);
@@ -59,7 +59,7 @@ export class ExportConfigModal extends Modal {
 	private registerSections(): void {
 		// Register all modal sections
 		const sections = [
-			new GeneralSection(),
+			new GeneralSection(this.plugin.settings.behavior.askForDestination),
 			new PageSetupSection(),
 			new TypographySection(),
 			new BehaviorSection()
@@ -134,21 +134,16 @@ export class ExportConfigModal extends Modal {
 		// Build export configuration
 		const config = this.state.buildExportConfig();
 		
-		// Show progress
-		this.renderer.showProgress('Starting export...', 0);
-		
-		// Set buttons to exporting state
 		this.renderer.setExportingState(true);
 		
 		try {
-			// Call the submit handler
-			await this.onSubmit(config);
-			
-			// Show success
-			this.renderer.showProgress('Export completed successfully!', 100);
-			
-			// Auto-close after delay
-			setTimeout(() => this.close(), 2000);
+			// Progress and errors are shown as notices
+			const isFinished = await this.onSubmit(config);
+			if (isFinished) {
+				this.close();
+			} else {
+				this.renderer.setExportingState(false);
+			}
 		} catch (error) {
 			console.error('Export failed:', error);
 			this.renderer.showProgress(`Export failed: ${error.message}`, -1);

@@ -30,7 +30,7 @@ export class PathResolver {
 	/**
 	 * Prepare the output path for a file
 	 */
-	async prepareOutputPath(file: TFile, outputFolder: string): Promise<string> {
+	async prepareOutputPath(file: TFile, outputFolder: string, preserveFolderStructure: boolean): Promise<string> {
 		// Check if output folder is set
 		if (!outputFolder || outputFolder.trim() === '') {
 			throw new Error('Output folder is not set. Please configure the output folder in plugin settings.');
@@ -49,7 +49,7 @@ export class PathResolver {
 
 		// Preserve folder structure if configured
 		let relativePath = '';
-		if (this.plugin.settings.behavior.preserveFolderStructure) {
+		if (preserveFolderStructure) {
 			const folderPath = path.dirname(file.path);
 			if (folderPath !== '.') {
 				relativePath = folderPath;

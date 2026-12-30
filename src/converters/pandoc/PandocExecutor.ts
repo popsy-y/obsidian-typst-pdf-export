@@ -1,4 +1,5 @@
 import { spawn, ChildProcess } from 'child_process';
+import * as path from 'path';
 import { ConversionResult, ProgressCallback, PandocOptions } from '../converterTypes';
 import { ExecutableLocator } from '../../core/ExecutableLocator';
 import { PathResolver } from '../../plugin/PathResolver';
@@ -167,7 +168,11 @@ export class PandocExecutor {
 			}
 			
 			// Augment PATH to include common binary locations
-			const augmentedEnv = ExecutableLocator.buildEnvironment(this.plugin.settings.executablePaths?.additionalPaths);
+			const typstPath = this.pathResolver.resolveExecutablePath(pandocOptions.typstPath, 'typst');
+			const augmentedEnv = ExecutableLocator.buildEnvironment([
+				...(path.isAbsolute(typstPath) ? [path.dirname(typstPath)] : []),
+				...(this.plugin.settings.executablePaths?.additionalPaths ?? [])
+			]);
 			
 			// Spawn pandoc process with vault as working directory for attachment resolution
 			const pandocProcess: ChildProcess = spawn(pandocPath, args, {

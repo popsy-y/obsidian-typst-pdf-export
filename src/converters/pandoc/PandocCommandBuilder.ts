@@ -48,6 +48,7 @@
  */
 
 import * as path from 'path';
+import type { Vault } from 'obsidian';
 import { PandocOptions } from '../converterTypes';
 import { TypstVariableMapper } from './TypstVariableMapper';
 import { ResourcePathResolver } from './ResourcePathResolver';
@@ -191,12 +192,14 @@ export class PandocCommandBuilder {
 		// Output file
 		args.push('-o', outputPath);
 
-		// Specify input format as markdown with smart extension disabled
-		args.push('--from', 'markdown-smart');
+		args.push('--from', this.getInputFormat());
 
 		// Set PDF engine to Typst (use configured path if available)
 		const typstPath = this.pathResolver.resolveExecutablePath(pandocOptions.typstPath, 'typst');
-		args.push(`--pdf-engine=${typstPath}`);
+		// On Windows, Pandoc gives Typst absolute image paths, which Typst rejects, unless the engine
+		// is called exactly "typst". PandocExecutor puts its folder first in the search path.
+		const isPlainName = process.platform === 'win32' && /^typst(\.exe)?$/i.test(path.basename(typstPath));
+		args.push(`--pdf-engine=${isPlainName ? 'typst' : typstPath}`);
 
 		// Enable standalone mode (required for PDF output)
 		args.push('--standalone');
@@ -226,6 +229,19 @@ export class PandocCommandBuilder {
 		}
 
 		return args;
+	}
+
+	/**
+	 * Get the Pandoc input format that matches how Obsidian reads Markdown.
+	 *
+	 * Pandoc's own "markdown" format needs a blank line before headings, lists and
+	 * quotes, and prints their markers as text otherwise. CommonMark does not.
+	 */
+	private getInputFormat(): string {
+		const vault = this.plugin.app.vault as Vault & { getConfig?(key: string): unknown };
+		const strictLineBreaks = vault.getConfig?.('strictLineBreaks') === true;
+		return 'commonmark_x-smart-subscript-superscript-fancy_lists-definition_lists-emoji'
+			+ (strictLineBreaks ? '' : '+hard_line_breaks');
 	}
 
 	/**

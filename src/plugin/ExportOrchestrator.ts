@@ -10,6 +10,7 @@ import { ExportConfigModal } from '../ui/modal/ExportConfigModal';
 import { ModalSettingsHelper } from '../core/ModalSettingsHelper';
 import { MarkdownPreprocessor } from '../converters/MarkdownPreprocessor';
 import { TempDirectoryManager } from '../core/TempDirectoryManager';
+import { chooseExportDestination, type ExportDestination } from './ExportDestination';
 import { ExportErrorHandler } from '../core/ExportErrorHandler';
 import { PathUtils } from '../core/PathUtils';
 
@@ -24,7 +25,18 @@ export class ExportOrchestrator {
 	 * Export a file with default configuration
 	 */
 	async exportFile(file: TFile): Promise<void> {
-		const config: ExportConfig = {
+		await this.exportFilesWithConfig([file], this.getDefaultConfig());
+	}
+
+	/**
+	 * Export multiple files with default configuration
+	 */
+	async exportFiles(files: TFile[]): Promise<void> {
+		await this.exportFilesWithConfig(files, this.getDefaultConfig());
+	}
+
+	private getDefaultConfig(): ExportConfig {
+		return {
 			template: this.plugin.settings.exportDefaults.template,
 			format: this.plugin.settings.exportDefaults.format,
 			outputFolder: this.plugin.settings.outputFolder,
@@ -32,19 +44,6 @@ export class ExportOrchestrator {
 			openAfterExport: this.plugin.settings.behavior.openAfterExport,
 			preserveFolderStructure: this.plugin.settings.behavior.preserveFolderStructure
 		};
-		
-		await this.exportFileWithConfig(file, config);
-	}
-
-	/**
-	 * Export multiple files with default configuration
-	 */
-	async exportFiles(files: TFile[]): Promise<void> {
-		await this.processBatchExport(
-			files,
-			`Exporting ${files.length} files to PDF...`,
-			(file: TFile) => this.exportFile(file)
-		);
 	}
 	
 	/**
@@ -72,9 +71,7 @@ export class ExportOrchestrator {
 			this.plugin.app,
 			this.plugin,
 			modalSettings,
-			async (config: ExportConfig) => {
-				await this.exportFileWithConfig(file, config);
-			},
+			(config: ExportConfig) => this.exportFilesWithConfig([file], config),
 			() => {
 				this.cancelExport();
 			}
@@ -107,9 +104,7 @@ export class ExportOrchestrator {
 			this.plugin.app,
 			this.plugin,
 			modalSettings,
-			async (config: ExportConfig) => {
-				await this.exportFilesWithConfig(files, config);
-			},
+			(config: ExportConfig) => this.exportFilesWithConfig(files, config),
 			() => {
 				this.cancelExport();
 			}
@@ -121,12 +116,13 @@ export class ExportOrchestrator {
 	/**
 	 * Export a file with specific configuration
 	 */
-	async exportFileWithConfig(file: TFile, config: ExportConfig): Promise<void> {
+	private async exportFileWithConfig(file: TFile, config: ExportConfig, destination: ExportDestination): Promise<void> {
 		const vaultPath = this.pathUtils.getVaultPath();
 		const pluginDir = this.pathUtils.joinPath(vaultPath, this.pathUtils.getPluginDir(this.plugin.manifest));
 		
 		// Create controller for this export (allows cancellation)
 		this.plugin.currentExportController = new AbortController();
+		let progressNotice: Notice | undefined;
 		
 		try {
 			// Create temp directories for conversion
@@ -143,7 +139,7 @@ export class ExportOrchestrator {
 			const content = await this.plugin.app.vault.read(file);
 			
 			// Create progress notice with cancel button
-			const progressNotice = new Notice('', 0);
+			progressNotice = new Notice('', 0);
 			const cancelButton = progressNotice.messageEl.createEl('button', {
 				text: 'Cancel',
 				cls: 'mod-warning'
@@ -193,7 +189,7 @@ export class ExportOrchestrator {
 			}
 			
 			// Prepare output path
-			const outputPath = await this.plugin.prepareOutputPath(file, config.outputFolder || this.plugin.settings.outputFolder);
+			const outputPath = await destination(file);
 			
 			// Get full template path
 			const templatePath = config.template ? 
@@ -217,26 +213,22 @@ export class ExportOrchestrator {
 					vaultBasePath: vaultPath
 				},
 				(message: string, progress?: number) => {
-					progressNotice.setMessage(`${message}${progress ? ` (${Math.round(progress)}%)` : ''}`);
+					progressNotice?.setMessage(`${message}${progress ? ` (${Math.round(progress)}%)` : ''}`);
 				}
 			);
-			
-			// Hide progress notice
-			progressNotice.hide();
 			
 			if (result.success) {
 				ExportErrorHandler.showExportSuccess(result.outputPath!);
 				
 				// Open PDF if configured
-				if (this.plugin.settings.behavior.openAfterExport) {
+				if (config.openAfterExport ?? this.plugin.settings.behavior.openAfterExport) {
 					this.plugin.openPDF(result.outputPath!);
 				}
 			} else {
-				ExportErrorHandler.handleSingleExportError(result.error!);
+				throw new Error(result.error);
 			}
-		} catch (error) {
-			ExportErrorHandler.handleSingleExportError(error);
 		} finally {
+			progressNotice?.hide();
 			this.plugin.currentExportController = null;
 			
 			// Clean up temporary directories
@@ -250,14 +242,32 @@ export class ExportOrchestrator {
 	}
 
 	/**
-	 * Export multiple files with specific configuration
+	 * Export files with specific configuration
+	 * @returns false if the user cancelled choosing where to save
 	 */
-	async exportFilesWithConfig(files: TFile[], config: ExportConfig): Promise<void> {
-		await this.processBatchExport(
-			files,
-			`Exporting ${files.length} files with custom configuration...`,
-			(file: TFile) => this.exportFileWithConfig(file, config)
-		);
+	async exportFilesWithConfig(files: TFile[], config: ExportConfig): Promise<boolean> {
+		if (files.length === 0) {
+			ExportErrorHandler.showNoFilesWarning();
+			return true;
+		}
+
+		const destination = await chooseExportDestination(this.plugin, files, config);
+		if (!destination) return false;
+
+		if (files.length === 1) {
+			try {
+				await this.exportFileWithConfig(files[0], config, destination);
+			} catch (error) {
+				ExportErrorHandler.handleSingleExportError(error);
+			}
+		} else {
+			await this.processBatchExport(
+				files,
+				`Exporting ${files.length} files to PDF...`,
+				file => this.exportFileWithConfig(file, config, destination)
+			);
+		}
+		return true;
 	}
 
 	/**
@@ -313,19 +323,6 @@ export class ExportOrchestrator {
 			return;
 		}
 		
-		ExportErrorHandler.showProgressNotice(`Exporting ${markdownFiles.length} files from ${folder.name}...`);
-		
-		const { recordSuccess, recordError, getResult } = ExportErrorHandler.createBatchTracker();
-		
-		for (const file of markdownFiles) {
-			try {
-				await this.exportFile(file);
-				recordSuccess();
-			} catch (error) {
-				recordError(file.name, error);
-			}
-		}
-		
-		ExportErrorHandler.handleBatchResult(getResult());
+		await this.exportFiles(markdownFiles);
 	}
 }

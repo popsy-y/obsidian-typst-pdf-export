@@ -162,8 +162,8 @@ export class obsidianTypstPDFExport extends Plugin {
 	/**
 	 * Prepare the output path for a file (delegated to PathResolver)
 	 */
-	async prepareOutputPath(file: TFile, outputFolder: string): Promise<string> {
-		return this.pathResolver.prepareOutputPath(file, outputFolder);
+	async prepareOutputPath(file: TFile, outputFolder: string, preserveFolderStructure: boolean): Promise<string> {
+		return this.pathResolver.prepareOutputPath(file, outputFolder, preserveFolderStructure);
 	}
 	
 	
@@ -224,6 +224,7 @@ export class obsidianTypstPDFExport extends Plugin {
 			const data = await this.loadData();
 			this.settings = Object.assign({}, DEFAULT_SETTINGS, data);
 			// Saved settings replace whole sections, so fill in options added later
+			this.settings.behavior = { ...DEFAULT_SETTINGS.behavior, ...this.settings.behavior };
 			this.settings.typography = { ...DEFAULT_SETTINGS.typography, ...this.settings.typography };
 			this.settings.typography.ligatures = { ...DEFAULT_SETTINGS.typography.ligatures, ...this.settings.typography.ligatures };
 		} catch (error) {

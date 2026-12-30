@@ -11,16 +11,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Pandoc, Typst and ImageMagick installed with [mise](https://mise.jdx.dev) are detected, including tools that a `mise.toml` activates only for the vault's folder
 - Ordered font lists for body, heading and monospace text, so that a second font can supply the characters the first one lacks (e.g. Latin + Japanese)
 - Ligature settings: standard, discretionary, historical and code ligatures
+- A system dialog asks where to save on every export. Turn off "Ask where to save" to always use the output folder
+- `==Highlights==` are exported
 
 ### Changed
 - "Additional system paths" now also apply to exports and font discovery, not just to the dependency check, and take precedence over the system path
 - The settings use Obsidian's native groups and sub-pages and can be found with the settings search. Obsidian 1.13.1 or newer is required
+- Notes are read as CommonMark, as in Obsidian, instead of Pandoc's Markdown. Line breaks are kept unless "Strict line breaks" is on, and `~` and `^` no longer create subscripts and superscripts
 - The internal wrapper template is updated together with the plugin
 
 ### Fixed
 - Built-in templates were never extracted on Windows, so every export failed
 - The search path was corrupted on Windows, and a tool found in several directories could not be started
 - Export with the initial default template failed because its name lacked the `.typ` extension
+- Headings, lists, quotes and tables without a blank line before them were printed as plain text
+- Every export of a note with images failed on Windows
+- Embedding PDFs and other files failed with Typst 0.15
+- Exporting several notes reported success for notes that had failed
+- "Open after export" and "Preserve folder structure" in the export dialog had no effect
 - The report template ignored the heading font
 - "Reset to defaults" in the export dialog restored values unrelated to the plugin settings and an invalid font size
 - The export dialog lost focus and scrolled to the top after every change, and showed its title below the form

@@ -154,8 +154,27 @@ Go to the plugin settings and click **Check Dependencies** to ensure all require
 | Category | Options | Description |
 |----------|---------|-------------|
 | **General** | Template selection, paper size| Basic export configuration |
-| **Typography** | Font family, size| Control document appearance |
+| **Typography** | Font lists, size, ligatures | Control document appearance |
 | **Page Setup** | Margins, orientation | Layout customization |
+
+### Fonts
+
+Body, heading and monospace fonts are ordered lists. The first font is preferred, and the next ones supply the characters it lacks. For Japanese documents, put the Latin font first and the Japanese font second, for example `Inter` then `Noto Sans JP`. The fonts of the template come last.
+
+In custom templates, `heading_font` and `monospace_font` are a string for a single font and an array for several.
+
+### Ligatures
+
+| Setting | Default | Effect |
+|---------|---------|--------|
+| **Standard ligatures** | On | Joins letters such as "fi" |
+| **Discretionary ligatures** | Off | Decorative ligatures. Some Japanese fonts combine words such as 株式会社 into one glyph |
+| **Historical ligatures** | Off | Old-style ligatures |
+| **Code ligatures** | On | Lets programming fonts draw `=>` or `!=` as one symbol |
+
+### Finding Pandoc and Typst
+
+Executables are searched in this order: the path in the settings, the additional system paths, the system path, common install locations, and [mise](https://mise.jdx.dev). mise is asked from the vault's folder, so a `mise.toml` in the vault or one of its parent folders applies.
 
 ### Templates
 
@@ -290,6 +309,7 @@ For content you need in the exported PDF:
 | **"Typst not found"** | Install Typst CLI and verify PATH configuration |
 | **Outdated version warning** | Update dependencies to meet minimum versions (Pandoc 3.7.0+, Typst 0.13.0+, ImageMagick 7.1.2+) |
 | **Export hangs** | Check if files are locked by other applications |
+| **Multiple fonts ignored after an update** | Built-in templates in the plugin's `templates/` folder are not overwritten. Delete them and reload the plugin to get the current versions |
 | **Images not showing** | Verify image paths and file permissions |
 | **Template errors** | Check template syntax and file integrity |
 

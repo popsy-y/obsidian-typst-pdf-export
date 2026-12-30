@@ -14,6 +14,7 @@ import {
 import { shell } from 'electron';
 
 import { obsidianTypstPDFExportSettings, DEFAULT_SETTINGS } from './src/core/settings';
+import { PathUtils } from './src/core/PathUtils';
 import { DependencyChecker } from './src/core/DependencyChecker';
 import type { PreprocessingResult } from './src/converters/MarkdownPreprocessor';
 import { PandocTypstConverter } from './src/converters/PandocTypstConverter';
@@ -174,7 +175,8 @@ export class obsidianTypstPDFExport extends Plugin {
 			this.settings.pandocPath,
 			this.settings.typstPath,
 			this.settings.executablePaths?.imagemagickPath,
-			this.settings.executablePaths?.additionalPaths || []
+			this.settings.executablePaths?.additionalPaths || [],
+			new PathUtils(this.app).getVaultPath()
 		);
 	}
 
@@ -183,7 +185,8 @@ export class obsidianTypstPDFExport extends Plugin {
 			this.settings.pandocPath,
 			this.settings.typstPath,
 			this.settings.executablePaths?.imagemagickPath,
-			this.settings.executablePaths?.additionalPaths || []
+			this.settings.executablePaths?.additionalPaths || [],
+			new PathUtils(this.app).getVaultPath()
 		);
 	}
 
@@ -220,6 +223,9 @@ export class obsidianTypstPDFExport extends Plugin {
 		try {
 			const data = await this.loadData();
 			this.settings = Object.assign({}, DEFAULT_SETTINGS, data);
+			// Saved settings replace whole sections, so fill in options added later
+			this.settings.typography = { ...DEFAULT_SETTINGS.typography, ...this.settings.typography };
+			this.settings.typography.ligatures = { ...DEFAULT_SETTINGS.typography.ligatures, ...this.settings.typography.ligatures };
 		} catch (error) {
 			console.warn('Failed to load plugin settings, using defaults:', error);
 			this.settings = Object.assign({}, DEFAULT_SETTINGS);

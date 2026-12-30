@@ -28,21 +28,7 @@ export class ExportOrchestrator {
 			template: this.plugin.settings.exportDefaults.template,
 			format: this.plugin.settings.exportDefaults.format,
 			outputFolder: this.plugin.settings.outputFolder,
-			templateVariables: {
-				// Page setup - use NEW settings structure (same as modal)
-				pageSize: this.plugin.settings.pageSetup.size,
-				orientation: this.plugin.settings.pageSetup.orientation,
-				flipped: this.plugin.settings.pageSetup.orientation === 'landscape',
-				marginTop: this.plugin.settings.pageSetup.margins.top.toString(),
-				marginBottom: this.plugin.settings.pageSetup.margins.bottom.toString(),
-				marginLeft: this.plugin.settings.pageSetup.margins.left.toString(),
-				marginRight: this.plugin.settings.pageSetup.margins.right.toString(),
-				// Typography - use NEW settings structure (same as modal)
-				bodyFont: this.plugin.settings.typography.fonts.body,
-				headingFont: this.plugin.settings.typography.fonts.heading,
-				monospaceFont: this.plugin.settings.typography.fonts.monospace,
-				bodyFontSize: this.plugin.settings.typography.fontSizes.body
-			},
+			templateVariables: ModalSettingsHelper.buildTemplateVariables(this.plugin.settings),
 			openAfterExport: this.plugin.settings.behavior.openAfterExport,
 			preserveFolderStructure: this.plugin.settings.behavior.preserveFolderStructure
 		};

@@ -14,6 +14,7 @@
 import { DEPENDENCY_CONSTANTS } from './constants';
 import { ExportErrorHandler } from './ExportErrorHandler';
 import { ExecutableChecker, DependencyInfo } from './ExecutableChecker';
+import { ExecutableLocator } from './ExecutableLocator';
 
 /**
  * Complete result of a dependency check operation.
@@ -98,6 +99,7 @@ export class DependencyChecker {
 	 * @param typstPath - Optional custom path to Typst executable
 	 * @param imagemagickPath - Optional custom path to ImageMagick convert executable
 	 * @param additionalPaths - Additional directories to search for executables
+	 * @param workingDirectory - Folder whose mise configuration applies (the vault root)
 	 * @returns Detailed dependency check result including version information
 	 *
 	 * @example
@@ -133,14 +135,14 @@ export class DependencyChecker {
 		pandocPath?: string,
 		typstPath?: string,
 		imagemagickPath?: string,
-		additionalPaths: string[] = []
+		additionalPaths: string[] = [],
+		workingDirectory?: string
 	): Promise<DependencyCheckResult> {
 		// Resolve actual executable paths, handling empty settings
-		const [pandocExec, typstExec, imagemagickExec] = await Promise.all([
-			ExecutableChecker.resolveExecutablePath(pandocPath, DEPENDENCY_CONSTANTS.DEFAULT_EXECUTABLES.pandoc, additionalPaths),
-			ExecutableChecker.resolveExecutablePath(typstPath, DEPENDENCY_CONSTANTS.DEFAULT_EXECUTABLES.typst, additionalPaths),
-			ExecutableChecker.resolveExecutablePath(imagemagickPath, DEPENDENCY_CONSTANTS.DEFAULT_EXECUTABLES.imagemagick, additionalPaths)
-		]);
+		const locate = { additionalPaths, workingDirectory };
+		const pandocExec = ExecutableLocator.resolve(pandocPath, DEPENDENCY_CONSTANTS.DEFAULT_EXECUTABLES.pandoc, locate);
+		const typstExec = ExecutableLocator.resolve(typstPath, DEPENDENCY_CONSTANTS.DEFAULT_EXECUTABLES.typst, locate);
+		const imagemagickExec = ExecutableLocator.resolve(imagemagickPath, DEPENDENCY_CONSTANTS.DEFAULT_EXECUTABLES.imagemagick, locate);
 
 		const [pandocInfo, typstInfo, imagemagickInfo] = await Promise.all([
 			ExecutableChecker.checkDependency('Pandoc', pandocExec, '--version', /pandoc\s+([\d.]+)/i, DEPENDENCY_CONSTANTS.MINIMUM_VERSIONS.pandoc),
@@ -181,6 +183,7 @@ export class DependencyChecker {
 	 * @param typstPath - Optional custom path to Typst executable
 	 * @param imagemagickPath - Optional custom path to ImageMagick convert executable
 	 * @param additionalPaths - Additional directories to search for executables
+	 * @param workingDirectory - Folder whose mise configuration applies (the vault root)
 	 * @returns Array of missing dependency names (empty if all available)
 	 *
 	 * @example
@@ -218,12 +221,14 @@ export class DependencyChecker {
 		pandocPath?: string,
 		typstPath?: string,
 		imagemagickPath?: string,
-		additionalPaths: string[] = []
+		additionalPaths: string[] = [],
+		workingDirectory?: string
 	): string[] {
 		// Resolve actual executable paths, handling empty settings
-		const pandocExec = ExecutableChecker.resolveExecutablePathSync(pandocPath, DEPENDENCY_CONSTANTS.DEFAULT_EXECUTABLES.pandoc, additionalPaths);
-		const typstExec = ExecutableChecker.resolveExecutablePathSync(typstPath, DEPENDENCY_CONSTANTS.DEFAULT_EXECUTABLES.typst, additionalPaths);
-		const imagemagickExec = ExecutableChecker.resolveExecutablePathSync(imagemagickPath, DEPENDENCY_CONSTANTS.DEFAULT_EXECUTABLES.imagemagick, additionalPaths);
+		const locate = { additionalPaths, workingDirectory };
+		const pandocExec = ExecutableLocator.resolve(pandocPath, DEPENDENCY_CONSTANTS.DEFAULT_EXECUTABLES.pandoc, locate);
+		const typstExec = ExecutableLocator.resolve(typstPath, DEPENDENCY_CONSTANTS.DEFAULT_EXECUTABLES.typst, locate);
+		const imagemagickExec = ExecutableLocator.resolve(imagemagickPath, DEPENDENCY_CONSTANTS.DEFAULT_EXECUTABLES.imagemagick, locate);
 
 		const missingDeps: string[] = [];
 
@@ -257,6 +262,7 @@ export class DependencyChecker {
 	 * @param typstPath - Optional custom path to Typst executable
 	 * @param imagemagickPath - Optional custom path to ImageMagick convert executable
 	 * @param additionalPaths - Additional directories to search for executables
+	 * @param workingDirectory - Folder whose mise configuration applies (the vault root)
 	 * @returns Promise that resolves when the status has been displayed
 	 *
 	 * @example
@@ -287,13 +293,15 @@ export class DependencyChecker {
 		pandocPath?: string,
 		typstPath?: string,
 		imagemagickPath?: string,
-		additionalPaths: string[] = []
+		additionalPaths: string[] = [],
+		workingDirectory?: string
 	): Promise<void> {
 		const dependencyResult = await this.checkAllDependencies(
 			pandocPath,
 			typstPath,
 			imagemagickPath,
-			additionalPaths
+			additionalPaths,
+			workingDirectory
 		);
 		
 		const formatVersion = (dep: DependencyInfo) => {
@@ -342,6 +350,7 @@ ${statusLines.join('\n')}`;
 	 * @param typstPath - Optional custom path to Typst executable
 	 * @param imagemagickPath - Optional custom path to ImageMagick convert executable
 	 * @param additionalPaths - Additional directories to search for executables
+	 * @param workingDirectory - Folder whose mise configuration applies (the vault root)
 	 *
 	 * @example
 	 * ```typescript
@@ -372,7 +381,8 @@ ${statusLines.join('\n')}`;
 		pandocPath?: string,
 		typstPath?: string,
 		imagemagickPath?: string,
-		additionalPaths: string[] = []
+		additionalPaths: string[] = [],
+		workingDirectory?: string
 	): void {
 		// Check dependencies silently on startup
 		try {
@@ -380,7 +390,8 @@ ${statusLines.join('\n')}`;
 				pandocPath,
 				typstPath,
 				imagemagickPath,
-				additionalPaths
+				additionalPaths,
+				workingDirectory
 			);
 			
 			// Only show notice if dependencies are missing

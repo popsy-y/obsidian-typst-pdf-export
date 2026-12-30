@@ -2,6 +2,9 @@ import { extractTemplate, getAllTemplateNames } from 'template-embed:templates';
 import { PathUtils } from '../core/PathUtils';
 import type { App } from 'obsidian';
 
+/** Internal to the plugin and always matched to its version, unlike the other templates */
+const WRAPPER_TEMPLATE = 'universal-wrapper.pandoc.typ';
+
 export interface TemplateInfo {
     name: string;
     exists: boolean;
@@ -38,11 +41,19 @@ export class EmbeddedTemplateManager {
             templateInfo.push({
                 name,
                 exists,
-                needsExtraction: !exists
+                needsExtraction: !exists || (name === WRAPPER_TEMPLATE && await this.isOutdated(name, filePath))
             });
         }
 
         return templateInfo;
+    }
+
+    /**
+     * Check whether a template on disk differs from the embedded one
+     */
+    private async isOutdated(templateName: string, filePath: string): Promise<boolean> {
+        const current = await this.app.vault.adapter.read(this.pathUtils.toVaultRelative(filePath));
+        return current !== extractTemplate(templateName, filePath);
     }
 
     /**
@@ -52,7 +63,7 @@ export class EmbeddedTemplateManager {
         const filePath = this.pathUtils.joinPath(this.templatesDir, templateName);
 
         // Check if template already exists
-        if (await this.pathUtils.fileExists(filePath)) {
+        if (templateName !== WRAPPER_TEMPLATE && await this.pathUtils.fileExists(filePath)) {
             return false; // No extraction needed
         }
 
@@ -65,7 +76,7 @@ export class EmbeddedTemplateManager {
             const content = extractTemplate(templateName, filePath);
 
             // Write template to disk using vault.adapter
-            await this.app.vault.adapter.write(filePath, content);
+            await this.app.vault.adapter.write(this.pathUtils.toVaultRelative(filePath), content);
 
             return true; // Extraction successful
         } catch (error) {
@@ -115,7 +126,7 @@ export class EmbeddedTemplateManager {
                 const filePath = this.pathUtils.joinPath(this.templatesDir, templateName);
                 const content = extractTemplate(templateName, filePath);
 
-                await this.app.vault.adapter.write(filePath, content);
+                await this.app.vault.adapter.write(this.pathUtils.toVaultRelative(filePath), content);
                 extracted.push(templateName);
             } catch (error) {
                 console.error(`Failed to force extract template ${templateName}:`, error);

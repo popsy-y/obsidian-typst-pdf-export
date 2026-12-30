@@ -7,6 +7,7 @@ import { spawn } from 'child_process';
 import { promises as fs } from 'fs';
 import * as path from 'path';
 import { PathUtils } from '../../core/PathUtils';
+import { ExecutableLocator } from '../../core/ExecutableLocator';
 import type { obsidianTypstPDFExport } from '../../../main';
 
 export interface ImageOptimizationOptions {
@@ -34,23 +35,6 @@ export interface ImageOptimizationResult {
 
 export class ImageOptimizer {
 	/**
-	 * Get augmented environment with extended PATH for ImageMagick
-	 */
-	private static getAugmentedEnv(): NodeJS.ProcessEnv {
-		const homeDir = process.env.HOME || process.env.USERPROFILE || '';
-		const commonPaths = [
-			'/opt/homebrew/bin',
-			'/usr/local/bin',
-			'/usr/bin'
-		].map(p => homeDir.includes('Users') ? p : homeDir + p);
-		
-		return {
-			...process.env,
-			PATH: `${process.env.PATH}:${commonPaths.join(':')}`
-		};
-	}
-
-	/**
 	 * Convert PNG image to JPEG with quality optimization.
 	 * Falls back to keeping PNG format if ImageMagick is not available.
 	 */
@@ -68,7 +52,7 @@ export class ImageOptimizer {
 				outputJpegPath
 			], {
 				stdio: ['pipe', 'pipe', 'pipe'],
-				env: this.getAugmentedEnv()
+				env: ExecutableLocator.buildEnvironment()
 			});
 			
 			await new Promise<void>((resolve, reject) => {
@@ -119,7 +103,7 @@ export class ImageOptimizer {
 				imagePath
 			], {
 				stdio: ['pipe', 'pipe', 'pipe'],
-				env: this.getAugmentedEnv()
+				env: ExecutableLocator.buildEnvironment()
 			});
 			
 			const dimensionsOutput = await new Promise<string>((resolve, reject) => {

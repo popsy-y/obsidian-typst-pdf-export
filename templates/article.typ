@@ -153,13 +153,7 @@
 
   // Magazine-style heading styles
   // Use UI-configured heading font and size if available
-  let heading-font = if heading_font != none and type(heading_font) == str { 
-    (heading_font, "SF Pro Text", "Helvetica Neue", "Arial") 
-  } else if heading_font != none { 
-    heading_font 
-  } else { 
-    ("SF Pro Text", "Helvetica Neue", "Arial") 
-  }
+  let heading-font = (heading_font,).flatten().filter(f => f != none) + ("SF Pro Text", "Helvetica Neue", "Arial")
   
   let heading-fontsize = body-fontsize * 1.5
   
@@ -191,11 +185,7 @@
   ]
 
   // Apply monospace font to code blocks and inline code
-  let code-font = if monospace_font != none and type(monospace_font) == str {
-    (monospace_font, "Courier New", "Monaco")
-  } else {
-    ("Courier New", "Monaco")
-  }
+  let code-font = (monospace_font,).flatten().filter(f => f != none) + ("Courier New", "Monaco")
   
   show raw: set text(font: code-font)
 
@@ -215,7 +205,7 @@
   // Authors in magazine style
   if authors != () and authors != none [
     #align(center, text(
-      font: ("SF Pro Text", "Helvetica Neue", "Arial"), 
+      font: heading-font, 
       13pt, 
       style: "italic",
       fill: rgb("#64748b")

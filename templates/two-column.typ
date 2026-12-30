@@ -143,13 +143,7 @@
   }
 
   // Academic heading styles
-  let heading-font = if heading_font != none and type(heading_font) == str { 
-    (heading_font, "Libertinus Serif", "Times New Roman", "Times") 
-  } else if heading_font != none { 
-    heading_font 
-  } else { 
-    ("Libertinus Serif", "Times New Roman", "Times") 
-  }
+  let heading-font = (heading_font,).flatten().filter(f => f != none) + ("Libertinus Serif", "Times New Roman", "Times")
   
   let heading-fontsize = body-fontsize * 1.3
   
@@ -194,11 +188,7 @@
   ]
 
   // Code styling with monospace font
-  let code-font = if monospace_font != none and type(monospace_font) == str {
-    (monospace_font, "Courier New", "Monaco", "Menlo")
-  } else {
-    ("Courier New", "Monaco", "Menlo")
-  }
+  let code-font = (monospace_font,).flatten().filter(f => f != none) + ("Courier New", "Monaco", "Menlo")
   
   show raw: set text(font: code-font, size: body-fontsize * 0.9)
   

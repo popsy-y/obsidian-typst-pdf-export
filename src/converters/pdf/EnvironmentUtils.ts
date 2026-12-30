@@ -3,6 +3,7 @@
  * Handles PATH augmentation and environment variable setup for external tools.
  */
 
+import { ExecutableLocator } from '../../core/ExecutableLocator';
 import type { obsidianTypstPDFExportSettings } from '../../core/settings';
 
 export interface EnvironmentSetupOptions {
@@ -38,17 +39,9 @@ export class EnvironmentUtils {
 		// Get base environment
 		const baseEnv = options.baseEnvironment || process.env;
 		
-		// Build augmented PATH
-		const existingPath = baseEnv.PATH || '';
-		const augmentedPath = [
-			...commonToolPaths,
-			existingPath
-		].filter(Boolean).join(':');
-
 		// Create augmented environment
-		const augmentedEnv = {
-			...baseEnv,
-			PATH: augmentedPath,
+		const augmentedEnv: NodeJS.ProcessEnv = {
+			...ExecutableLocator.buildEnvironment(commonToolPaths, baseEnv),
 			// Ensure locale is set for proper tool operation
 			LC_ALL: baseEnv.LC_ALL || 'en_US.UTF-8',
 			LANG: baseEnv.LANG || 'en_US.UTF-8'

@@ -212,13 +212,7 @@
   }
 
   // Book-style heading fonts (same as body for classic look)
-  let heading-font = if heading_font != none and type(heading_font) == str { 
-    (heading_font, "Baskerville", "Times New Roman", "Times") 
-  } else if heading_font != none { 
-    heading_font 
-  } else { 
-    ("Baskerville", "Times New Roman", "Times") 
-  }
+  let heading-font = (heading_font,).flatten().filter(f => f != none) + ("Baskerville", "Times New Roman", "Times")
   
   // Chapter styling (Level 1 headings)
   show heading.where(level: 1): it => {
@@ -301,11 +295,7 @@
   ]
 
   // Code styling (rare in books but sometimes needed)
-  let code-font = if monospace_font != none and type(monospace_font) == str {
-    (monospace_font, "Courier New", "Monaco")
-  } else {
-    ("Courier New", "Monaco")
-  }
+  let code-font = (monospace_font,).flatten().filter(f => f != none) + ("Courier New", "Monaco")
   
   show raw: set text(font: code-font, size: body-fontsize * 0.9)
   

@@ -202,7 +202,10 @@ export class ModalRenderer {
 	 * Re-render sections when state changes
 	 */
 	refreshSections(): void {
+		// Rebuilding the form would otherwise jump back to the top on every change
+		const { scrollTop } = this.formContainer;
 		this.renderSections();
+		this.formContainer.scrollTop = scrollTop;
 	}
 	
 	/**

@@ -3,6 +3,7 @@
  * Handles mapping of ExportConfig and plugin settings to Typst template variables
  */
 
+import { parseFontList } from '../../utils/fontList';
 import { mapToTypstPaperSize } from '../../utils/paperSizeMapper';
 import { PandocOptions } from '../converterTypes';
 import type { obsidianTypstPDFExportSettings } from '../../core/settings';
@@ -12,6 +13,19 @@ export interface TypstVariable {
 	name: string;
 	value: string;
 }
+
+const FONT_VARIABLES: Record<string, string> = {
+	bodyFont: 'font',
+	headingFont: 'heading_font',
+	monospaceFont: 'monospace_font'
+};
+
+const LIGATURE_VARIABLES: Record<string, string> = {
+	ligatures: 'ligatures',
+	discretionaryLigatures: 'discretionary_ligatures',
+	historicalLigatures: 'historical_ligatures',
+	codeLigatures: 'code_ligatures'
+};
 
 export class TypstVariableMapper {
 	private plugin: obsidianTypstPDFExport;
@@ -50,6 +64,10 @@ export class TypstVariableMapper {
 
 		for (const [key, value] of Object.entries(pandocOptions.variables)) {
 			if (value !== null && value !== undefined && value.toString().trim() !== '') {
+				if (key in FONT_VARIABLES) {
+					variables.push(...this.mapFontList(FONT_VARIABLES[key], value.toString()));
+					continue;
+				}
 				const mappedVariable = this.transformExportConfigVariable(key, value);
 				if (mappedVariable) {
 					variables.push(mappedVariable);
@@ -61,6 +79,18 @@ export class TypstVariableMapper {
 	}
 
 	/**
+	 * Expand a font list into one variable per font. Pandoc collects repeated
+	 * variables into a list, which the wrapper template turns into a Typst array.
+	 */
+	private mapFontList(name: string, fontList: string): TypstVariable[] {
+		return parseFontList(fontList).map(font => ({
+			name,
+			// The template puts the name inside a Typst string literal
+			value: font.replace(/[\\"]/g, '\\$&')
+		}));
+	}
+
+	/**
 	 * Transform a single ExportConfig variable to Typst variable with name mapping and unit conversion
 	 */
 	private transformExportConfigVariable(key: string, value: string | number | boolean): TypstVariable | null {
@@ -69,14 +99,12 @@ export class TypstVariableMapper {
 		let processedValue = value;
 
 		switch (key) {
-			case 'bodyFont':
-				variableName = 'font';
-				break;
-			case 'headingFont':
-				variableName = 'heading_font';
-				break;
-			case 'monospaceFont':
-				variableName = 'monospace_font';
+			case 'ligatures':
+			case 'discretionaryLigatures':
+			case 'historicalLigatures':
+			case 'codeLigatures':
+				variableName = LIGATURE_VARIABLES[key];
+				processedValue = value ? 'on' : 'off';
 				break;
 			case 'bodyFontSize':
 				variableName = 'fontsize';
@@ -155,23 +183,14 @@ export class TypstVariableMapper {
 		// Font variables
 		if (settings.typography.fonts) {
 			// Only add if not already in variables from ExportConfig
-			if (!existingVars.bodyFont && !existingVars.font && settings.typography.fonts.body) {
-				variables.push({
-					name: 'font',
-					value: settings.typography.fonts.body
-				});
+			if (existingVars.bodyFont === undefined && !existingVars.font && settings.typography.fonts.body) {
+				variables.push(...this.mapFontList('font', settings.typography.fonts.body));
 			}
-			if (!existingVars.headingFont && !existingVars.heading_font && settings.typography.fonts.heading) {
-				variables.push({
-					name: 'heading_font',
-					value: settings.typography.fonts.heading
-				});
+			if (existingVars.headingFont === undefined && !existingVars.heading_font && settings.typography.fonts.heading) {
+				variables.push(...this.mapFontList('heading_font', settings.typography.fonts.heading));
 			}
-			if (!existingVars.monospaceFont && !existingVars.monospace_font && settings.typography.fonts.monospace) {
-				variables.push({
-					name: 'monospace_font',
-					value: settings.typography.fonts.monospace
-				});
+			if (existingVars.monospaceFont === undefined && !existingVars.monospace_font && settings.typography.fonts.monospace) {
+				variables.push(...this.mapFontList('monospace_font', settings.typography.fonts.monospace));
 			}
 		}
 

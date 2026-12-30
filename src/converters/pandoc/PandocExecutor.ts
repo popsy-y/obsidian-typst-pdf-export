@@ -1,5 +1,6 @@
 import { spawn, ChildProcess } from 'child_process';
 import { ConversionResult, ProgressCallback, PandocOptions } from '../converterTypes';
+import { ExecutableLocator } from '../../core/ExecutableLocator';
 import { PathResolver } from '../../plugin/PathResolver';
 import type { obsidianTypstPDFExport } from '../../../main';
 
@@ -60,6 +61,7 @@ import type { obsidianTypstPDFExport } from '../../../main';
  */
 export class PandocExecutor {
 	private pathResolver: PathResolver;
+	private plugin: obsidianTypstPDFExport;
 
 	/**
 	 * Creates a new PandocExecutor.
@@ -68,6 +70,7 @@ export class PandocExecutor {
 	 */
 	constructor(plugin: obsidianTypstPDFExport) {
 		this.pathResolver = new PathResolver(plugin);
+		this.plugin = plugin;
 	}
 
 	/**
@@ -164,10 +167,7 @@ export class PandocExecutor {
 			}
 			
 			// Augment PATH to include common binary locations
-			const augmentedEnv = {
-				...process.env,
-				PATH: `/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:${process.env.PATH || ''}`
-			};
+			const augmentedEnv = ExecutableLocator.buildEnvironment(this.plugin.settings.executablePaths?.additionalPaths);
 			
 			// Spawn pandoc process with vault as working directory for attachment resolution
 			const pandocProcess: ChildProcess = spawn(pandocPath, args, {

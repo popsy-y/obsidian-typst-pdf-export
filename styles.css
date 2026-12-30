@@ -354,3 +354,30 @@
     color: var(--text-muted);
     font-style: italic;
 }
+
+/* Font list editor */
+.typst-font-list {
+    margin-bottom: var(--size-4-3);
+}
+
+.typst-font-list-item {
+    display: flex;
+    align-items: center;
+    gap: var(--size-4-1);
+    padding: 0 var(--size-4-2);
+}
+
+.typst-font-list-index {
+    min-width: 1.5em;
+    color: var(--text-muted);
+}
+
+.typst-font-list-name {
+    flex: 1;
+}
+
+.typst-font-list-empty {
+    padding: 0 var(--size-4-2);
+    color: var(--text-muted);
+    font-size: var(--font-ui-smaller);
+}

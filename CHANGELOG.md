@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Pandoc, Typst and ImageMagick installed with [mise](https://mise.jdx.dev) are detected, including tools that a `mise.toml` activates only for the vault's folder
+- Ordered font lists for body, heading and monospace text, so that a second font can supply the characters the first one lacks (e.g. Latin + Japanese)
+- Ligature settings: standard, discretionary, historical and code ligatures
+
+### Changed
+- "Additional system paths" now also apply to exports and font discovery, not just to the dependency check, and take precedence over the system path
+- The internal wrapper template is updated together with the plugin
+
+### Fixed
+- Built-in templates were never extracted on Windows, so every export failed
+- The search path was corrupted on Windows, and a tool found in several directories could not be started
+- Export with the initial default template failed because its name lacked the `.typ` extension
+- The report template ignored the heading font
+- "Reset to defaults" in the export dialog restored values unrelated to the plugin settings and an invalid font size
+- The export dialog scrolled to the top after every change
+
 ## [1.4.1] - 2025-01-09
 
 ### Fixed

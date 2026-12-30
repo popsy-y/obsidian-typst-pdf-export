@@ -27,6 +27,7 @@ const createMockPlugin = (settings: Partial<obsidianTypstPDFExportSettings> = {}
 		typography: {
 			fonts: { body: 'Georgia', heading: 'Helvetica', monospace: 'Courier' },
 			fontSizes: { body: 11, heading: 16, small: 9 },
+			ligatures: { standard: true, discretionary: false, historical: false, code: true },
 		},
 		pageSetup: {
 			size: 'a4',
@@ -47,6 +48,38 @@ const createMockPlugin = (settings: Partial<obsidianTypstPDFExportSettings> = {}
 } as any);
 
 describe('TypstVariableMapper', () => {
+	describe('font lists', () => {
+		const values = (options: PandocOptions, name: string) =>
+			new TypstVariableMapper(createMockPlugin()).mapAllVariablesToTypst(options)
+				.filter(v => v.name === name)
+				.map(v => v.value);
+
+		it('should emit one variable per font, in order', () => {
+			expect(values({ variables: { bodyFont: 'Inter, Noto Sans JP' } }, 'font')).toEqual(['Inter', 'Noto Sans JP']);
+			expect(values({ variables: { monospaceFont: 'Consolas, BIZ UDGothic' } }, 'monospace_font')).toEqual(['Consolas', 'BIZ UDGothic']);
+		});
+
+		it('should escape characters that end a Typst string', () => {
+			expect(values({ variables: { bodyFont: 'A"B\\C' } }, 'font')).toEqual(['A\\"B\\\\C']);
+		});
+
+		it('should leave the font to the template when the list was emptied', () => {
+			expect(values({ variables: { bodyFont: '' } }, 'font')).toEqual([]);
+		});
+	});
+
+	describe('ligatures', () => {
+		it('should map toggles to on and off', () => {
+			const vars = new TypstVariableMapper(createMockPlugin()).mapAllVariablesToTypst({
+				variables: { ligatures: false, discretionaryLigatures: true, codeLigatures: false },
+			});
+
+			expect(vars).toContainEqual({ name: 'ligatures', value: 'off' });
+			expect(vars).toContainEqual({ name: 'discretionary_ligatures', value: 'on' });
+			expect(vars).toContainEqual({ name: 'code_ligatures', value: 'off' });
+		});
+	});
+
 	describe('transformExportConfigVariable', () => {
 		it('should map bodyFont to font', () => {
 			const mapper = new TypstVariableMapper(createMockPlugin());

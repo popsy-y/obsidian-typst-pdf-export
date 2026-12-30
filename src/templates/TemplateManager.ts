@@ -62,7 +62,9 @@ export class TemplateManager {
 	 * Get the full path to a template file
 	 */
 	getTemplatePath(templateName: string): string {
-		return this.pathUtils.joinPath(this.templatesPath, templateName);
+		// Older versions saved the default template as 'default', without extension
+		const fileName = templateName.endsWith('.typ') ? templateName : `${templateName}.typ`;
+		return this.pathUtils.joinPath(this.templatesPath, fileName);
 	}
 	
 	/**
@@ -81,7 +83,7 @@ export class TemplateManager {
 		try {
 			const exists = await this.pathUtils.fileExists(templatePath);
 			if (exists) {
-				return await this.plugin.app.vault.adapter.read(templatePath);
+				return await this.plugin.app.vault.adapter.read(this.pathUtils.toVaultRelative(templatePath));
 			}
 		} catch (error) {
 			console.error('Error loading template:', error);

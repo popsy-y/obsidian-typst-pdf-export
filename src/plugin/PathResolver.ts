@@ -3,10 +3,10 @@
  * Handles executable path resolution and output path preparation
  */
 
-import { spawnSync } from 'child_process';
 import { TFile } from 'obsidian';
 import type { obsidianTypstPDFExport } from '../../main';
 import { SecurityUtils } from '../core/SecurityUtils';
+import { ExecutableLocator } from '../core/ExecutableLocator';
 import { PathUtils } from '../core/PathUtils';
 import * as path from 'path';
 
@@ -21,38 +21,10 @@ export class PathResolver {
 	 * Resolve an executable path, handling empty settings by falling back to system search
 	 */
 	resolveExecutablePath(userPath: string | undefined, defaultName: string): string {
-		// If user provided a path and it's not empty, use it
-		if (userPath && userPath.trim() !== '') {
-			return userPath;
-		}
-		
-		// Try to find the executable using which command
-		// Use platform-specific command: 'where' on Windows, 'which' on Unix
-		const whichCommand = process.platform === 'win32' ? 'where' : 'which';
-
-		try {
-			const augmentedEnv = {
-				...process.env,
-				PATH: `/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:${process.env.PATH || ''}`
-			};
-
-			const result = spawnSync(whichCommand, [defaultName], {
-				encoding: 'utf8',
-				env: augmentedEnv
-			});
-			
-			if (result.status === 0 && result.stdout) {
-				const foundPath = result.stdout.trim();
-				if (foundPath) {
-					return foundPath;
-				}
-			}
-		} catch {
-			// Ignore errors from which command
-		}
-		
-		// Fall back to the default name (will be found via PATH if available)
-		return defaultName;
+		return ExecutableLocator.resolve(userPath, defaultName, {
+			additionalPaths: this.plugin.settings.executablePaths?.additionalPaths,
+			workingDirectory: this.pathUtils.getVaultPath()
+		});
 	}
 
 	/**

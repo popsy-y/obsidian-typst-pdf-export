@@ -4,6 +4,9 @@
  */
 
 import { Setting, App } from 'obsidian';
+import type { LigatureSettings } from '../../../core/settings';
+import { createFontListSetting } from '../../components/FontListSetting';
+import { createLigatureSettings } from '../../components/LigatureSettings';
 import { ModalSection, ModalState, ValidationResult } from '../modalTypes';
 
 export class TypographySection implements ModalSection {
@@ -17,97 +20,41 @@ export class TypographySection implements ModalSection {
 			.setName('Typography')
 			.setHeading();
 
-		// Create font settings asynchronously with explicit error handling
-		// Font size settings are created after font dropdowns to preserve logical ordering
-		this.createFontSettings(state).catch(error => {
-			console.error('Failed to create font settings:', error);
-			// If font loading fails, getAvailableFonts will use hardcoded fallback fonts
+		this.createFontList(state, 'Body fonts', 'Fonts for document text, in fallback order', 'bodyFont');
+		this.createFontList(state, 'Heading fonts', 'Fonts for headings and titles, in fallback order', 'headingFont');
+		this.createFontList(state, 'Monospace fonts', 'Fonts for code blocks and inline code, in fallback order', 'monospaceFont');
+		this.createFontSizeSettings(state);
+		this.createLigatures(state);
+	}
+
+	private createFontList(state: ModalState, name: string, desc: string, key: 'bodyFont' | 'headingFont' | 'monospaceFont'): void {
+		if (!this.container || !this.app) return;
+
+		createFontListSetting(this.app, this.container, {
+			name,
+			desc,
+			value: String(state.templateVariables[key] ?? ''),
+			getAvailableFonts: () => this.getAvailableFonts(state),
+			onChange: value => state.updateTemplateVariables({ [key]: value })
 		});
 	}
 
-	private async createFontSettings(state: ModalState): Promise<void> {
+	private createLigatures(state: ModalState): void {
 		if (!this.container) return;
 
-		// Get available fonts from cache
-		const availableFonts = await this.getAvailableFonts(state);
+		const variables: Record<keyof LigatureSettings, string> = {
+			standard: 'ligatures',
+			discretionary: 'discretionaryLigatures',
+			historical: 'historicalLigatures',
+			code: 'codeLigatures'
+		};
+		const isOn = (key: keyof LigatureSettings) => Boolean(state.templateVariables[variables[key]]);
 
-		// Body font dropdown
-		new Setting(this.container)
-			.setName('Body font')
-			.setDesc('Primary font for document text')
-			.addDropdown(dropdown => {
-				const currentFont = String(state.templateVariables.bodyFont || 'Times New Roman');
-
-				// Add all available fonts
-				availableFonts.forEach(font => {
-					dropdown.addOption(font, font);
-				});
-
-				// Add current font if it's not in the list
-				if (!availableFonts.includes(currentFont)) {
-					dropdown.addOption(currentFont, currentFont);
-				}
-
-				// Set current value and change handler
-				dropdown
-					.setValue(currentFont)
-					.onChange(value => {
-						state.updateTemplateVariables({ bodyFont: value });
-					});
-			});
-
-		// Heading font dropdown
-		new Setting(this.container)
-			.setName('Heading font')
-			.setDesc('Font for headings and titles')
-			.addDropdown(dropdown => {
-				const currentFont = String(state.templateVariables.headingFont || 'Times New Roman');
-
-				// Add all available fonts
-				availableFonts.forEach(font => {
-					dropdown.addOption(font, font);
-				});
-
-				// Add current font if it's not in the list
-				if (!availableFonts.includes(currentFont)) {
-					dropdown.addOption(currentFont, currentFont);
-				}
-
-				// Set current value and change handler
-				dropdown
-					.setValue(currentFont)
-					.onChange(value => {
-						state.updateTemplateVariables({ headingFont: value });
-					});
-			});
-
-		// Monospace font dropdown
-		new Setting(this.container)
-			.setName('Monospace font')
-			.setDesc('Font for code blocks and inline code')
-			.addDropdown(dropdown => {
-				const currentFont = String(state.templateVariables.monospaceFont || 'Courier New');
-
-				// Add all available fonts
-				availableFonts.forEach(font => {
-					dropdown.addOption(font, font);
-				});
-
-				// Add current font if it's not in the list
-				if (!availableFonts.includes(currentFont)) {
-					dropdown.addOption(currentFont, currentFont);
-				}
-
-				// Set current value and change handler
-				dropdown
-					.setValue(currentFont)
-					.onChange(value => {
-						state.updateTemplateVariables({ monospaceFont: value });
-					});
-			});
-
-		// Create font size settings after font dropdowns for logical ordering
-		this.createFontSizeSettings(state);
+		createLigatureSettings(
+			this.container,
+			{ standard: isOn('standard'), discretionary: isOn('discretionary'), historical: isOn('historical'), code: isOn('code') },
+			(key, value) => state.updateTemplateVariables({ [variables[key]]: value })
+		);
 	}
 
 	private createFontSizeSettings(state: ModalState): void {
@@ -173,7 +120,7 @@ export class TypographySection implements ModalSection {
 		const errors: string[] = [];
 		const warnings: string[] = [];
 		
-		// No validation needed for dropdowns with predefined options
+		// No validation needed, an empty font list falls back to the template
 		
 		return {
 			isValid: errors.length === 0,

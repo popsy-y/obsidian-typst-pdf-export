@@ -3,6 +3,7 @@
  * Centralized state management for the Export Configuration Modal
  */
 
+import { ModalSettingsHelper } from '../../../core/ModalSettingsHelper';
 import { App } from 'obsidian';
 import { ExportConfigModalSettings, ExportConfig, ModalState as IModalState } from '../modalTypes';
 import { ExportFormat, obsidianTypstPDFExportSettings } from '../../../core/settings';
@@ -155,19 +156,7 @@ export class ModalState implements IModalState {
 			preserveFolderStructure: pluginDefaults.behavior.preserveFolderStructure || false
 		};
 		
-		this.templateVariables = {
-			pageSize: pluginDefaults.exportDefaults.pageSize,
-			orientation: pluginDefaults.exportDefaults.orientation,
-			flipped: pluginDefaults.exportDefaults.orientation === 'landscape',
-			marginTop: pluginDefaults.exportDefaults.marginTop,
-			marginBottom: pluginDefaults.exportDefaults.marginBottom,
-			marginLeft: pluginDefaults.exportDefaults.marginLeft,
-			marginRight: pluginDefaults.exportDefaults.marginRight,
-			bodyFont: pluginDefaults.exportDefaults.bodyFont,
-			headingFont: pluginDefaults.exportDefaults.headingFont,
-			monospaceFont: pluginDefaults.exportDefaults.monospaceFont,
-			bodyFontSize: pluginDefaults.exportDefaults.bodyFontSize
-		};
+		this.templateVariables = ModalSettingsHelper.buildTemplateVariables(pluginDefaults);
 		
 		this.settings.templateVariables = this.templateVariables;
 		this.saveToStorage();

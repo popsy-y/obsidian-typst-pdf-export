@@ -45,6 +45,7 @@ const createMockSettings = (overrides?: Partial<obsidianTypstPDFExportSettings>)
 			heading: 16,
 			small: 9,
 		},
+			ligatures: { standard: true, discretionary: false, historical: false, code: true },
 	},
 	pageSetup: {
 		size: 'a4',

@@ -170,6 +170,8 @@
     set heading(numbering: sectionnumbering)
   }
 
+  let heading-font = (heading_font,).flatten().filter(f => f != none) + ("SF Pro Text", "Helvetica Neue", "Arial")
+
   // Professional report heading styles
   show heading.where(level: 1): it => {
     pagebreak(weak: true)
@@ -181,7 +183,7 @@
       inset: 12pt,
       stroke: (left: 4pt + rgb("#1f2937")),
     )[
-      #set text(font: ("SF Pro Text", "Helvetica Neue", "Arial"), size: body-fontsize * 1.5, weight: "bold", fill: rgb("#1f2937"))
+      #set text(font: heading-font, size: body-fontsize * 1.5, weight: "bold", fill: rgb("#1f2937"))
       #grid(
         columns: (auto, 1fr),
         column-gutter: 12pt,
@@ -197,7 +199,7 @@
     inset: (bottom: 6pt),
     stroke: (bottom: 1pt + rgb("#e5e7eb")),
   )[
-    #set text(font: ("SF Pro Text", "Helvetica Neue", "Arial"), size: body-fontsize * 1.3, weight: "semibold", fill: rgb("#374151"))
+    #set text(font: heading-font, size: body-fontsize * 1.3, weight: "semibold", fill: rgb("#374151"))
     #h(0.8em)
     #it.body
   ]
@@ -213,11 +215,7 @@
   ]
 
   // Apply monospace font to code blocks and inline code
-  let code-font = if monospace_font != none and type(monospace_font) == str {
-    (monospace_font, "Courier New", "Monaco")
-  } else {
-    ("Courier New", "Monaco")
-  }
+  let code-font = (monospace_font,).flatten().filter(f => f != none) + ("Courier New", "Monaco")
   
   show raw: set text(font: code-font)
 

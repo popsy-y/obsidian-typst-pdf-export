@@ -265,13 +265,7 @@
   }
 
   // Modern heading fonts
-  let heading-font = if heading_font != none and type(heading_font) == str { 
-    (heading_font, "Inter", "SF Pro", "Helvetica Neue", "Arial") 
-  } else if heading_font != none { 
-    heading_font 
-  } else { 
-    ("Inter", "SF Pro", "Helvetica Neue", "Arial") 
-  }
+  let heading-font = (heading_font,).flatten().filter(f => f != none) + ("Inter", "SF Pro", "Helvetica Neue", "Arial")
   
   let heading-fontsize = body-fontsize * 1.3
   
@@ -315,11 +309,7 @@
   ]
 
   // Enhanced code styling
-  let code-font = if monospace_font != none and type(monospace_font) == str {
-    (monospace_font, "SF Mono", "JetBrains Mono", "Courier New")
-  } else {
-    ("SF Mono", "JetBrains Mono", "Courier New")
-  }
+  let code-font = (monospace_font,).flatten().filter(f => f != none) + ("SF Mono", "JetBrains Mono", "Courier New")
   
   show raw: set text(font: code-font, size: body-fontsize * 0.9, fill: rgb("#374151"))
   

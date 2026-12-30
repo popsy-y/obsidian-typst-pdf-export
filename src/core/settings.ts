@@ -25,6 +25,18 @@
  * configuration values and catching errors before runtime.
  */
 
+/** Which ligatures to use in the exported document. */
+export interface LigatureSettings {
+	/** Standard ligatures in text and headings */
+	standard: boolean;
+	/** Discretionary ligatures in text and headings */
+	discretionary: boolean;
+	/** Historical ligatures in text and headings */
+	historical: boolean;
+	/** Ligatures of programming fonts in code */
+	code: boolean;
+}
+
 /**
  * Export format options for PDF generation.
  *
@@ -181,7 +193,7 @@ export interface obsidianTypstPDFExportSettings {
 	
 	/** Typography settings */
 	typography: {
-		/** Font families for different text types */
+		/** Font families for different text types, as comma-separated lists in fallback order */
 		fonts: {
 			body: string;
 			heading: string;
@@ -193,6 +205,8 @@ export interface obsidianTypstPDFExportSettings {
 			heading: number;
 			small: number;
 		};
+		/** Ligature usage */
+		ligatures: LigatureSettings;
 	};
 	
 	/** Page setup configuration */
@@ -291,7 +305,7 @@ export const DEFAULT_SETTINGS: obsidianTypstPDFExportSettings = {
 	customEnvironmentVariables: {},
 	
 	exportDefaults: {
-		template: 'default',
+		template: 'default.typ',
 		format: ExportFormat.Standard,
 		pageSize: 'a4',
 		orientation: 'portrait',
@@ -315,6 +329,12 @@ export const DEFAULT_SETTINGS: obsidianTypstPDFExportSettings = {
 			body: 11,
 			heading: 16,
 			small: 9
+		},
+		ligatures: {
+			standard: true,
+			discretionary: false,
+			historical: false,
+			code: true
 		}
 	},
 	

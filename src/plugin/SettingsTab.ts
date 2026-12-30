@@ -15,6 +15,8 @@ import { ExportFormat } from '../core/settings';
 import { SecurityUtils } from '../core/SecurityUtils';
 import { ExportErrorHandler } from '../core/ExportErrorHandler';
 import { FolderSuggest } from '../ui/components/FolderSuggest';
+import { createFontListSetting } from '../ui/components/FontListSetting';
+import { createLigatureSettings } from '../ui/components/LigatureSettings';
 import { SUPPORTED_PAPER_SIZES } from '../utils/paperSizeMapper';
 
 export class ObsidianTypstPDFExportSettingTab extends PluginSettingTab {
@@ -63,7 +65,7 @@ export class ObsidianTypstPDFExportSettingTab extends PluginSettingTab {
 		
 		new Setting(containerEl)
 			.setName('Pandoc path')
-			.setDesc('Path to pandoc executable (leave empty to use system path)')
+			.setDesc('Path to pandoc executable (leave empty to search the system path and mise)')
 			.addText(text => text
 				.setPlaceholder('Pandoc')
 				.setValue(this.plugin.settings.pandocPath)
@@ -78,7 +80,7 @@ export class ObsidianTypstPDFExportSettingTab extends PluginSettingTab {
 		
 		new Setting(containerEl)
 			.setName('Typst path')
-			.setDesc('Path to typst executable (leave empty to use system path)')
+			.setDesc('Path to typst executable (leave empty to search the system path and mise)')
 			.addText(text => text
 				.setPlaceholder('Typst')
 				.setValue(this.plugin.settings.typstPath)
@@ -152,7 +154,7 @@ export class ObsidianTypstPDFExportSettingTab extends PluginSettingTab {
 					});
 					
 					dropdown
-						.setValue(this.plugin.settings.exportDefaults.template)
+						.setValue(path.basename(this.plugin.templateManager.getTemplatePath(this.plugin.settings.exportDefaults.template)))
 						.onChange(async (value) => {
 							this.plugin.settings.exportDefaults.template = value;
 							await this.plugin.saveSettings();
@@ -199,37 +201,18 @@ export class ObsidianTypstPDFExportSettingTab extends PluginSettingTab {
 			});
 	}
 	
-	/**
-	 * Helper method to create a font dropdown setting
-	 */
-	private createFontDropdown(
-		containerEl: HTMLElement,
-		name: string,
-		desc: string,
-		getCurrentValue: () => string,
-		setNewValue: (value: string) => void
-	): void {
-		new Setting(containerEl)
-			.setName(name)
-			.setDesc(desc)
-			.addDropdown(async (dropdown) => {
-				try {
-					const fonts = await this.getAvailableFonts();
-					fonts.forEach(font => {
-						dropdown.addOption(font, font);
-					});
-					
-					dropdown
-						.setValue(getCurrentValue())
-						.onChange(async (value) => {
-							setNewValue(value);
-							await this.plugin.saveSettings();
-						});
-				} catch (error) {
-					console.error('Failed to load fonts:', error);
-					dropdown.addOption(getCurrentValue(), getCurrentValue());
-				}
-			});
+	private createFontList(containerEl: HTMLElement, name: string, desc: string, key: 'body' | 'heading' | 'monospace'): void {
+		const { fonts } = this.plugin.settings.typography;
+		createFontListSetting(this.app, containerEl, {
+			name,
+			desc,
+			value: fonts[key],
+			getAvailableFonts: () => this.getAvailableFonts(),
+			onChange: async (value) => {
+				fonts[key] = value;
+				await this.plugin.saveSettings();
+			}
+		});
 	}
 
 	private createTypographyDefaultsSection(containerEl: HTMLElement): void {
@@ -237,31 +220,11 @@ export class ObsidianTypstPDFExportSettingTab extends PluginSettingTab {
 		.setName('Typography defaults')
 		.setHeading();
 	
-	// Use helper method for all three font dropdowns
-	this.createFontDropdown(
-		containerEl,
-		'Body font',
-		'Default font for body text',
-		() => this.plugin.settings.typography.fonts.body,
-		(value) => { this.plugin.settings.typography.fonts.body = value; }
-	);
-	
-	this.createFontDropdown(
-		containerEl,
-		'Heading font',
-		'Default font for headings',
-		() => this.plugin.settings.typography.fonts.heading,
-		(value) => { this.plugin.settings.typography.fonts.heading = value; }
-	);
-	
-	this.createFontDropdown(
-		containerEl,
-		'Monospace font',
-		'Default font for code and monospace text',
-		() => this.plugin.settings.typography.fonts.monospace,
-		(value) => { this.plugin.settings.typography.fonts.monospace = value; }
-	);
-	
+	const order = 'The first font is preferred, the next ones supply missing characters.';
+	this.createFontList(containerEl, 'Body fonts', `Default fonts for body text. ${order}`, 'body');
+	this.createFontList(containerEl, 'Heading fonts', `Default fonts for headings. ${order}`, 'heading');
+	this.createFontList(containerEl, 'Monospace fonts', `Default fonts for code and monospace text. ${order}`, 'monospace');
+
 	new Setting(containerEl)
 		.setName('Body font size')
 		.setDesc('Default font size for body text (in points)')
@@ -273,6 +236,11 @@ export class ObsidianTypstPDFExportSettingTab extends PluginSettingTab {
 				this.plugin.settings.typography.fontSizes.body = value;
 				await this.plugin.saveSettings();
 			}));
+
+	createLigatureSettings(containerEl, this.plugin.settings.typography.ligatures, async (key, value) => {
+		this.plugin.settings.typography.ligatures[key] = value;
+		await this.plugin.saveSettings();
+	});
 }
 	
 	/**

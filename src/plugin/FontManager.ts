@@ -7,6 +7,7 @@ import { spawn } from 'child_process';
 import type { obsidianTypstPDFExport } from '../../main';
 import { ExportErrorHandler } from '../core/ExportErrorHandler';
 import { FALLBACK_FONTS } from '../core/constants';
+import { ExecutableLocator } from '../core/ExecutableLocator';
 import { PathUtils } from '../core/PathUtils';
 
 export class FontManager {
@@ -21,17 +22,10 @@ export class FontManager {
 			
 			// Use spawn instead of exec for security - arguments passed separately
 			const stdout = await new Promise<string>((resolve, reject) => {
-				// Build platform-specific environment with enhanced PATH
-				const pathValue = this.buildPlatformSpecificPATH();
-				const enhancedEnv = {
-					...process.env,
-					PATH: pathValue,
-					Path: pathValue
-				};
-
 				const typstProcess = spawn(typstPath, ['fonts'], {
 					stdio: ['pipe', 'pipe', 'pipe'],
-					env: enhancedEnv
+					cwd: new PathUtils(this.plugin.app).getVaultPath(),
+					env: ExecutableLocator.buildEnvironment(this.plugin.settings.executablePaths?.additionalPaths)
 				});
 				
 				let output = '';
@@ -170,80 +164,5 @@ export class FontManager {
 	 */
 	async getAvailableFonts(): Promise<string[]> {
 		return await this.getCachedFonts();
-	}
-
-	/**
-	 * Build platform-specific PATH environment variable for font discovery
-	 * @private
-	 */
-	private buildPlatformSpecificPATH(): string {
-		const currentPath = process.env.PATH || '';
-		const pathSeparator = process.platform === 'win32' ? ';' : ':';
-
-		// Helper function to expand tilde paths
-		const expandTildePath = (path: string): string => {
-			if (path.startsWith('~')) {
-				const homeDir = process.env.HOME || process.env.USERPROFILE || '';
-				return path.replace('~', homeDir);
-			}
-			return path;
-		};
-
-		// Platform-specific common installation paths
-		let additionalPaths: string[] = [];
-
-		switch (process.platform) {
-			case 'darwin': // macOS
-				additionalPaths = [
-					'/opt/homebrew/bin',
-					'/usr/local/bin',
-					'/usr/bin',
-					'/bin',
-					'/opt/local/bin', // MacPorts
-					'/sw/bin' // Fink
-				];
-				break;
-
-			case 'linux':
-				additionalPaths = [
-					'/usr/local/bin',
-					'/usr/bin',
-					'/bin',
-					'/opt/bin',
-					'/snap/bin', // Snap packages
-					'~/.cargo/bin', // Rust/Cargo installations
-					'~/.local/bin' // User local installations
-				];
-				break;
-
-			case 'win32': // Windows
-				additionalPaths = [
-					'C:\\Program Files\\Typst',
-					'C:\\Program Files (x86)\\Typst',
-					process.env.LOCALAPPDATA ? `${process.env.LOCALAPPDATA}\\Programs\\Typst` : '',
-					process.env.APPDATA ? `${process.env.APPDATA}\\Typst` : '',
-					'C:\\tools\\typst', // Chocolatey common path
-					process.env.USERPROFILE ? `${process.env.USERPROFILE}\\.cargo\\bin` : ''
-				].filter(path => path.length > 0);
-				break;
-
-			default:
-				// Fallback for other platforms
-				additionalPaths = ['/usr/local/bin', '/usr/bin', '/bin'];
-		}
-
-		// Expand tilde paths and filter empty strings
-		const expandedPaths = additionalPaths
-			.map(expandTildePath)
-			.filter(path => path.length > 0);
-
-		// Split current PATH and combine with additional paths
-		const currentPaths = currentPath.split(pathSeparator).filter(path => path.length > 0);
-		const allPaths = [...expandedPaths, ...currentPaths];
-
-		// Remove duplicates while preserving order
-		const uniquePaths = [...new Set(allPaths)];
-
-		return uniquePaths.join(pathSeparator);
 	}
 }

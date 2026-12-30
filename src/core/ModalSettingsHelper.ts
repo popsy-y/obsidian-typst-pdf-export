@@ -163,7 +163,7 @@ export class ModalSettingsHelper {
 	 * // }
 	 * ```
 	 */
-	private static buildTemplateVariables(settings: obsidianTypstPDFExportSettings): Record<string, string | number | boolean | undefined> {
+	public static buildTemplateVariables(settings: obsidianTypstPDFExportSettings): Record<string, string | number | boolean | undefined> {
 		const baseVariables = {
 			pageSize: settings.pageSetup.size,
 			orientation: settings.pageSetup.orientation,
@@ -175,7 +175,11 @@ export class ModalSettingsHelper {
 			bodyFont: settings.typography.fonts.body,
 			headingFont: settings.typography.fonts.heading,
 			monospaceFont: settings.typography.fonts.monospace,
-			bodyFontSize: settings.typography.fontSizes.body
+			bodyFontSize: settings.typography.fontSizes.body,
+			ligatures: settings.typography.ligatures.standard,
+			discretionaryLigatures: settings.typography.ligatures.discretionary,
+			historicalLigatures: settings.typography.ligatures.historical,
+			codeLigatures: settings.typography.ligatures.code
 		};
 
 		// Auto-adjust width for single-page landscape mode
